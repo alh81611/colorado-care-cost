@@ -1,0 +1,54 @@
+/* Colors come from the variables in style.css, so the map follows light and dark mode. */
+.map-section [hidden] { display: none !important }
+.map-section button { font: inherit; cursor: pointer }
+.map-frame { position: relative }
+.map-view { position: relative; overflow: hidden; height: clamp(20rem, 60vh, 40rem); border: 1px solid var(--line); border-radius: .75rem;
+  background: var(--card); touch-action: pan-x pan-y; cursor: grab; user-select: none; -webkit-user-select: none }
+.map-view:active { cursor: grabbing }
+.map-view:focus-visible { outline-offset: -3px }
+.map-view svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.map-view path { vector-effect: non-scaling-stroke; fill: none; stroke-linejoin: round }
+.map-view .map-town { fill: color-mix(in srgb, var(--soft) 13%, var(--card)) }
+.map-view .map-county { stroke: var(--soft); stroke-width: 1; stroke-dasharray: 5 4; opacity: .55 }
+.map-view .map-road { stroke: var(--line); stroke-width: 1.5 }
+.map-view .map-highway { stroke: color-mix(in srgb, var(--soft) 50%, var(--card)); stroke-width: 2.5 }
+.map-names { fill: var(--soft); font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: var(--card); stroke-width: 3px }
+
+.map-markers { position: absolute; inset: 0; pointer-events: none }
+.map-markers button { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 0; padding: 0; font-size: 13px; line-height: 17px; white-space: nowrap; border-radius: 8px; pointer-events: auto; font-variant-numeric: tabular-nums }
+.map-markers .full { background: var(--accent); color: var(--on-accent); border: 2px solid var(--card) }
+.map-markers .full.low { background: var(--card); color: var(--text); border: 2px dashed var(--accent) }
+.map-markers .map-group.low { box-shadow: 0 0 0 2px var(--card) }
+.map-markers .partial { background: var(--card); color: var(--text); border: 2px dashed var(--soft) }
+.map-markers .map-group { border-radius: 16px; box-shadow: 0 0 0 2px var(--accent) }
+.map-markers .map-group.partial { box-shadow: none }
+.map-place::after { content: ""; position: absolute; top: 100%; left: 50%; margin-left: -6px; border: 6px solid transparent; border-bottom: 0; border-top-color: var(--accent) }
+.map-place.partial::after { border-top-color: var(--soft) }
+.map-markers .selected { outline: 3px solid var(--text); outline-offset: 2px; z-index: 2 }
+.map-markers button:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; z-index: 3 }
+.map-start { position: absolute; left: 0; top: 0; padding: 1px 6px; font-size: 12px; line-height: 18px; font-weight: 600; white-space: nowrap;
+  color: var(--text); background: var(--card); border: 1px solid var(--text); border-radius: 4px; pointer-events: none }
+.map-view .map-start-point { fill: var(--card); stroke: var(--text); stroke-width: 3 }
+.map-view .map-start-line { stroke: var(--text); stroke-width: 2 }
+.map-scale { position: absolute; left: 10px; bottom: 8px; border: solid var(--text); border-width: 0 2px 2px; font-size: 11px; line-height: 15px; text-align: center; pointer-events: none; white-space: nowrap }
+.map-controls { position: absolute; right: 10px; bottom: 10px; display: grid; gap: 6px }
+.map-controls button { min-width: 44px; min-height: 0; height: 44px; padding: 0; background: var(--card); color: var(--text); border: 1px solid var(--soft); border-radius: .5rem; font-weight: 600 }
+
+.map-panel { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem 1.25rem; margin-top: .5rem }
+.map-panel p { margin: 0 }
+.map-panel h3 { margin: 0 }
+.map-panel dl { margin: .5rem 0; display: grid; gap: .4rem }
+.map-panel dt { color: var(--soft); font-size: .9rem }
+.map-panel dd { margin: 0; font-weight: 600 }
+.map-address, .map-note { color: var(--soft); font-size: .9rem }
+.map-note { margin: .35rem 0 0 }
+.map-together { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .4rem }
+.map-section .map-together button, .map-section .map-to-list { text-align: left; min-height: 2.75rem; background: none; color: var(--accent);
+  border: 1px solid var(--soft); border-radius: .5rem; padding: .5rem .75rem }
+.map-to-list { margin-top: .6rem }
+/* Beside the list, the opened row already shows these facts. Screen readers still get them. */
+@media (min-width: 60rem) {
+  .map-one { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%) }
+  .map-one .map-to-list { display: none }
+}
