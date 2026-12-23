@@ -1,6 +1,6 @@
 import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllVisits } from './engine/cost.js';
 import { findEmployer } from './engine/plans.js';
-import { CARE, DEFAULT_COPAY, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, MENU, SAME_PRICES, THERAPY_NOTE, addressCase, ambulanceRide, careTitle, employerAnswer, fromSbc, placeName,
+import { CARE, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, MENU, SAME_PRICES, THERAPY_NOTE, addressCase, ambulanceRide, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
   planFromForm, range, rideMiles, termsSummary, therapyVisits, yearlyNotes } from './form.js';
 import { addMap, loadMapData } from './map-page.js';
 import { costText, floorText, question, rangeText, ratingText, reasonText, rowReason } from './wording.js';
@@ -197,11 +197,13 @@ const terms = () => ({ copay: $('copay').value, coinsurance: $('coinsurance').va
 
 /** Replace every plan term at once, so terms from an earlier file or another kind of care can't mix with these. */
 function setTerms(values, unread) {
-  // A copay nobody gave (no plan summary, or one the reader couldn't read) starts at the default; "no copay" stays blank.
-  const copayUnknown = !('copay' in values);
-  unreadTerms = copayUnknown ? unread.filter((id) => id !== 'copay') : unread;
-  $('copay').value = copayUnknown ? String(DEFAULT_COPAY) : values.copay;
-  $('coinsurance').value = values.coinsurance ?? '';
+  // Starting guesses fill the boxes only when the plan summary gave neither term, so a read copay never meets a guessed
+  // coinsurance. "No copay" read from a summary stays blank.
+  const guess = !('copay' in values) && !('coinsurance' in values);
+  const start = guess ? startingTerms(termsKey) : { copay: '', coinsurance: '' };
+  unreadTerms = unread.filter((id) => !start[id]);
+  $('copay').value = values.copay ?? start.copay;
+  $('coinsurance').value = values.coinsurance ?? start.coinsurance;
   document.querySelectorAll('[name=applies]').forEach((r) => { r.checked = r.value === values.applies; });
   showTerms();
 }

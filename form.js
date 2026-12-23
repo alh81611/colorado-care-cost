@@ -85,6 +85,18 @@ export const MENU = Object.keys(CARE).filter((care) => care !== 'AMBULANCE');
 export const RIDE_MILES = { A0429: 'A0425', A0427: 'A0425', A0431: 'A0436' };
 /** Starting values the person can change; shown in the boxes, so never hidden. The user's choice (2026-12-22). */
 export const DEFAULT_COPAY = 50;
+export const DEFAULT_COINSURANCE = 20; // percent
+/** Starting copay and coinsurance by terms group, the user's choice (2026-12-23). In 24 real Colorado plan summaries
+ * (data/raw/sbc/expected.csv) most visits had a copay, while most X-rays and many MRIs and CTs had none, with 20% the
+ * most common coinsurance. A guessed $50 copay on an X-ray hid its real price. Therapy and equipment start blank. */
+const STARTS = {
+  specialistVisit: { copay: String(DEFAULT_COPAY), coinsurance: '' },
+  urgentCare: { copay: String(DEFAULT_COPAY), coinsurance: '' },
+  imaging: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
+  xray: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
+};
+/** The copay and coinsurance boxes' starting values for one terms group; both blank where there is no starting guess. */
+export const startingTerms = (termsKey) => STARTS[termsKey] ?? { copay: '', coinsurance: '' };
 export const DEFAULT_OOP_LEFT = 5000;
 export const DEFAULT_MILES = 10; // shown in the box and in the results heading, so it is never hidden; a judgment call
 
