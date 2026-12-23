@@ -1,6 +1,6 @@
 import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllVisits } from './engine/cost.js';
 import { findEmployer } from './engine/plans.js';
-import { CARE, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, MENU, SAME_PRICES, THERAPY_NOTE, addressCase, ambulanceRide, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
+import { CARE, DEFAULT_DEDUCTIBLE_LEFT, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, MENU, SAME_PRICES, THERAPY_NOTE, addressCase, ambulanceRide, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
   planFromForm, range, rideMiles, termsSummary, therapyVisits, yearlyNotes } from './form.js';
 import { addMap, loadMapData } from './map-page.js';
 import { costText, floorText, question, rangeText, ratingText, reasonText, rowReason } from './wording.js';
@@ -200,11 +200,14 @@ function setTerms(values, unread) {
   // Starting guesses fill the boxes only when the plan summary gave neither term, so a read copay never meets a guessed
   // coinsurance. "No copay" read from a summary stays blank.
   const guess = !('copay' in values) && !('coinsurance' in values);
-  const start = guess ? startingTerms(termsKey) : { copay: '', coinsurance: '' };
+  // "Deductible comes first" starts at yes whenever the summary didn't say, whatever it said about the copay.
+  const starts = startingTerms(termsKey);
+  const start = { ...(guess ? starts : { copay: '', coinsurance: '' }), applies: starts.applies };
   unreadTerms = unread.filter((id) => !start[id]);
   $('copay').value = values.copay ?? start.copay;
   $('coinsurance').value = values.coinsurance ?? start.coinsurance;
-  document.querySelectorAll('[name=applies]').forEach((r) => { r.checked = r.value === values.applies; });
+  const applies = values.applies ?? start.applies;
+  document.querySelectorAll('[name=applies]').forEach((r) => { r.checked = r.value === applies; });
   showTerms();
 }
 
@@ -410,5 +413,6 @@ $('assumptions').append(...ASSUMPTIONS.map((a) => el('li', { textContent: a })))
 $('terms-for').textContent = 'Choose a type of care first. Terms differ by care.';
 $('miles').value = String(DEFAULT_MILES);
 $('oop').value = String(DEFAULT_OOP_LEFT);
+$('deductible').value = String(DEFAULT_DEDUCTIBLE_LEFT);
 setTerms({}, []);
 showTerms();

@@ -95,9 +95,12 @@ const STARTS = {
   imaging: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
   xray: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
 };
-/** The copay and coinsurance boxes' starting values for one terms group; both blank where there is no starting guess. */
-export const startingTerms = (termsKey) => STARTS[termsKey] ?? { copay: '', coinsurance: '' };
+/** Starting values for one terms group: copay and coinsurance as above, and "deductible comes first" for every kind of care
+ * (the user's choice, 2026-12-23). All blank before a kind of care is chosen. */
+export const startingTerms = (termsKey) => (termsKey ? { copay: '', coinsurance: '', ...STARTS[termsKey], applies: 'yes' }
+  : { copay: '', coinsurance: '', applies: '' });
 export const DEFAULT_OOP_LEFT = 5000;
+export const DEFAULT_DEDUCTIBLE_LEFT = 500; // the user's choice (2026-12-23)
 export const DEFAULT_MILES = 10; // shown in the box and in the results heading, so it is never hidden; a judgment call
 
 /** One ride for estimateVisits(): the base rate once and the price per mile for each mile with the patient on board. */
