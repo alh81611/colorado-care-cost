@@ -34,10 +34,12 @@ a { color: var(--accent) }
 .hero h1 { font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem); line-height: 1.2; letter-spacing: -.01em; margin: 0 0 .1rem }
 .hero .subtitle { font-size: 1.125rem; margin-bottom: .5rem }
 .hero p:last-child { color: var(--soft) }
-.ridge { display: block; width: 100%; height: clamp(3rem, 2rem + 4vw, 5.5rem); margin-top: .5rem }
+.ridge { display: block; width: 100%; height: clamp(3.5rem, 2.25rem + 5vw, 7rem); margin-top: .5rem }
 .ridge path { vector-effect: non-scaling-stroke; stroke-linejoin: round }
-.ridge-far { fill: none; stroke: var(--soft); stroke-width: 1; opacity: .55 }
-.ridge-near { fill: var(--bg); stroke: var(--text); stroke-width: 1.25 }
+.ridge-far { fill: color-mix(in srgb, var(--soft) 14%, var(--band)); stroke: var(--soft); stroke-width: 1.25 }
+.ridge-near { fill: var(--bg); stroke: var(--text); stroke-width: 2.25 }
+.skier path { fill: none; stroke: var(--text); stroke-width: 1.75; stroke-linecap: round }
+.skier circle { fill: var(--text) }
 
 .notice { border-left: 4px solid var(--warn); background: var(--warn-bg); padding: .7rem 1rem; margin: 1.5rem 0; font-size: .95rem }
 
@@ -108,16 +110,16 @@ button:hover { background: color-mix(in srgb, var(--accent) 82%, var(--text)) }
 .views { display: none }
 .sites { list-style: none; padding: 0; margin: 0; border-top: 2px solid var(--text); border-bottom: 1px solid var(--line) }
 .site + .site { border-top: 1px solid var(--line) }
-.site summary { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .7rem .5rem; color: inherit; font-weight: 400;
+.site summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .35rem 1rem; padding: .7rem .5rem; color: inherit; font-weight: 400;
   list-style: none; text-decoration: none }
 .site summary::-webkit-details-marker { display: none }
 .site summary:hover, .site.on-map > details > summary { background: var(--tint) }
 .site.on-map > details > summary { box-shadow: inset 3px 0 0 var(--accent) }
 .site summary:focus-visible { outline-offset: -3px }
 .who, .cost { display: grid; gap: .1rem }
-.who { min-width: 0; overflow-wrap: anywhere }
+.who { flex: 1 1 11rem; min-width: 0; overflow-wrap: break-word }
 .who strong { font-weight: 600 }
-.cost { flex: none; justify-items: end; text-align: right; font-variant-numeric: tabular-nums }
+.cost { flex: 0 1 auto; margin-left: auto; justify-items: end; text-align: right; font-variant-numeric: tabular-nums }
 .cost strong { font-size: 1.05rem; font-weight: 600 }
 .others .cost strong { font-size: 1rem; color: var(--soft) }
 .evidence { font-size: .85rem; color: var(--soft) }
