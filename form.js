@@ -4,7 +4,7 @@
  * The kinds of care on the page. The key is the price files' name for it. terms is the row of the plan summary that sets
  * the copay and coinsurance (readSbc().care), and what is how that row is named in messages.
  * codes are billing codes. For THERAPY they are numbers of visits instead; see therapyVisits(). For AMBULANCE they are the
- * base rate of a ride, which ambulanceRide() pairs with its mileage code.
+ * base rate of a ride, priced as a typical charge by the engine (engine/ambulance.js), not from the price files: typical: true.
  */
 export const CARE = {
   MRI: { name: 'MRI', terms: 'imaging', what: 'imaging', label: 'Which MRI?', codes: {
@@ -71,18 +71,28 @@ export const CARE = {
     L1845: 'Rigid knee brace, two side bars, fitted to you',
     E0114: 'Underarm crutches, pair',
     E0110: 'Forearm crutches, pair' } },
-  AMBULANCE: { name: 'Ambulance ride', terms: 'ambulance', what: 'emergency transport', label: 'Which ride?', codes: {
+  // ER levels: the hospital picks the level after the visit, from how complex the care was. Level 4 is a guess, not data.
+  ER: { name: 'Emergency room visit', terms: 'emergency', what: 'emergency room care', label: 'Which level?', start: '99284', codes: {
+    99281: 'Level 1 of 5: very minor problem',
+    99282: 'Level 2 of 5: minor problem',
+    99283: 'Level 3 of 5: moderate problem',
+    99284: 'Level 4 of 5: serious problem (our starting guess)',
+    99285: 'Level 5 of 5: most serious problem' } },
+  AMBULANCE: { name: 'Ambulance ride', terms: 'ambulance', what: 'emergency transport', label: 'Which ride?', typical: true, codes: {
     A0429: 'Ground ambulance, basic life support',
     A0427: 'Ground ambulance, advanced life support',
     A0431: 'Helicopter' } },
 };
 
-/** Cares in the menu. Ambulance rides are left out, as they are from the price files (scripts/care_rules.py ON_PAGE):
- * the insurers list almost no Colorado ambulance services (2026-12-23). */
-export const MENU = Object.keys(CARE).filter((care) => care !== 'AMBULANCE');
-
-/** The mileage code billed with each kind of ride: ground or helicopter miles. */
-export const RIDE_MILES = { A0429: 'A0425', A0427: 'A0425', A0431: 'A0436' };
+/** Cares in the menu. */
+export const MENU = Object.keys(CARE);
+/** Cares left out of the page's menu for now: ER visits until their prices are read from the insurer files (the user's
+ * choice, 2026-12-23). Remove ER here once the ER export is in. */
+export const HIDDEN = new Set(['ER']);
+export const SHOWN = MENU.filter((care) => !HIDDEN.has(care));
+/** Cares priced from the price files. Ambulance rides are left out of those (scripts/care_rules.py ON_PAGE): the insurers
+ * list almost no Colorado ambulance services (2026-12-23), so the page shows a typical charge instead. */
+export const PRICED = MENU.filter((care) => !CARE[care].typical);
 /** Starting values the person can change; shown in the boxes, so never hidden. The user's choice (2026-12-22). */
 export const DEFAULT_COPAY = 50;
 export const DEFAULT_COINSURANCE = 20; // percent
@@ -94,6 +104,10 @@ const STARTS = {
   urgentCare: { copay: String(DEFAULT_COPAY), coinsurance: '' },
   imaging: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
   xray: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
+  // 10 of the 21 plan summaries that could be read listed 20% coinsurance after the deductible for an ambulance ride.
+  ambulance: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
+  // 9 of the 21 plan summaries that could be read listed 20% coinsurance for emergency room care; 7 listed a copay ($250 to $750).
+  emergency: { copay: '', coinsurance: String(DEFAULT_COINSURANCE) },
 };
 /** Starting values for one terms group: copay and coinsurance as above, and "deductible comes first" for every kind of care
  * (the user's choice, 2026-12-23). All blank before a kind of care is chosen. */
@@ -102,12 +116,6 @@ export const startingTerms = (termsKey) => (termsKey ? { copay: '', coinsurance:
 export const DEFAULT_OOP_LEFT = 5000;
 export const DEFAULT_DEDUCTIBLE_LEFT = 500; // the user's choice (2026-12-23)
 export const DEFAULT_MILES = 10; // shown in the box and in the results heading, so it is never hidden; a judgment call
-
-/** One ride for estimateVisits(): the base rate once and the price per mile for each mile with the patient on board. */
-export function ambulanceRide(code, miles) {
-  if (!Object.hasOwn(RIDE_MILES, code)) throw new Error(`no mileage code for the ride ${code}`);
-  return [[{ code, units: 1 }, { code: RIDE_MILES[code], units: miles }]];
-}
 
 /** The miles box -> a whole number of miles. Insurers pay for each mile, so part of a mile counts as a whole one. */
 export function rideMiles(text) {
@@ -137,6 +145,42 @@ export const careTitle = (care, code, miles) => {
   if (care === 'URGENT') return CARE.URGENT.name;
   return `${CARE[care].name}: ${CARE[care].codes[code]}${care === 'AMBULANCE' ? `, ${miles} ${miles === 1 ? 'mile' : 'miles'}` : ''}`;
 };
+
+/** The visits estimateVisits() needs for one menu choice priced from the price files. */
+export function serviceVisits(care, code) {
+  if (CARE[care].typical) throw new Error(`${care} has a typical charge, not visits`);
+  if (care === 'THERAPY') return therapyVisits(Number(code));
+  return [[{ code, units: 1 }]];
+}
+
+/**
+ * The service rows of the form -> a trip, in the order given: [{care, code, miles, visits}], or for an ambulance ride
+ * [{care, code, miles, ride: {code, miles}}], which the engine prices as a typical charge. rows: [{care, code, miles}] as
+ * form strings. Errors name the row's own box: care-0, code-1, miles-1.
+ */
+export function tripFromRows(rows) {
+  if (!rows.length) throw new Error('a trip needs at least one service row');
+  return rows.map(({ care, code, miles: milesText }, i) => {
+    if (!care) throw new FormError(`care-${i}`, i ? 'Choose a type of care, or remove this service.' : 'Choose a type of care.');
+    if (!Object.hasOwn(CARE, care)) throw new Error(`unknown care ${JSON.stringify(care)}`);
+    if (!code) throw new FormError(`code-${i}`, 'Choose one.');
+    let miles = null;
+    if (care === 'AMBULANCE') {
+      try {
+        miles = rideMiles(milesText);
+      } catch (error) {
+        throw error instanceof FormError ? new FormError(`miles-${i}`, error.message) : error;
+      }
+    }
+    return CARE[care].typical ? { care, code, miles, ride: { code, miles } } : { care, code, miles, visits: serviceVisits(care, code) };
+  });
+}
+
+/** The plan summary rows a trip needs terms for, each once, in the order the trip first needs it. */
+export const termsGroups = (trip) => [...new Set(trip.map((s) => CARE[s.care].terms))];
+
+/** The results heading for a trip: one service keeps careTitle(), several are joined with " + ". */
+export const tripTitle = (trip) => trip.map((s) => careTitle(s.care, s.code, s.miles)).join(' + ');
 
 /** The menu of networks. Each id is a file name in data/prices/{area}/. */
 export const INSURERS = {
@@ -196,26 +240,30 @@ function number(text, field, name) {
  * badInput lists number fields the browser could not parse: they look blank, so they must not count as "none".
  * what names the care in messages, such as "imaging".
  * unread lists fields the plan summary reader could not read: blank there means "unknown", not "none".
+ * ids: the form ids of this terms group's copay, coinsurance and applies boxes, named in errors. unread holds the keys
+ * (copay, coinsurance), badInput the form ids.
  */
-export function planFromForm({ deductible, oop, copay, coinsurance, applies, badInput = [], unread = [] }, what) {
+export function planFromForm({ deductible, oop, copay, coinsurance, applies, badInput = [], unread = [] }, what,
+  ids = { copay: 'copay', coinsurance: 'coinsurance', applies: 'applies' }) {
   if (badInput.length) throw new FormError(badInput[0], 'Enter numbers only.');
   if (deductible === '') throw new FormError('deductible', 'Enter how much of your deductible is left. Enter 0 if you have met it.');
   if (oop === '') throw new FormError('oop', 'Enter how much of your out-of-pocket max is left.');
   if (copay === '' && coinsurance === '') {
-    throw new FormError('copay', `Enter your copay for ${what}, your coinsurance, or both. Enter 0% if it's free after the deductible.`);
+    throw new FormError(ids.copay, `Enter your copay for ${what}, your coinsurance, or both. Enter 0% if it's free after the deductible.`);
   }
-  for (const [field, text, name] of [['copay', copay, `${what} copay`], ['coinsurance', coinsurance, `${what} coinsurance`]]) {
-    if (unread.includes(field) && text === '') {
+  for (const [key, text, name] of [['copay', copay, `${what} copay`], ['coinsurance', coinsurance, `${what} coinsurance`]]) {
+    const field = ids[key];
+    if (unread.includes(key) && text === '') {
       throw new FormError(field, `We couldn't read the ${name} in your plan summary. Enter it, or 0 if your plan has none.`);
     }
   }
-  if (applies !== 'yes' && applies !== 'no') throw new FormError('applies', `Say whether the deductible applies to ${what}.`);
-  const percent = coinsurance === '' ? null : number(coinsurance, 'coinsurance', 'Coinsurance');
-  if (percent > 100) throw new FormError('coinsurance', 'Coinsurance must be 100% or less.');
+  if (applies !== 'yes' && applies !== 'no') throw new FormError(ids.applies, `Say whether the deductible applies to ${what}.`);
+  const percent = coinsurance === '' ? null : number(coinsurance, ids.coinsurance, 'Coinsurance');
+  if (percent > 100) throw new FormError(ids.coinsurance, 'Coinsurance must be 100% or less.');
   return {
     deductibleRemaining: number(deductible, 'deductible', 'Deductible left'),
     oopRemaining: number(oop, 'oop', 'Out-of-pocket max left'),
-    copay: copay === '' ? null : number(copay, 'copay', 'Copay'),
+    copay: copay === '' ? null : number(copay, ids.copay, 'Copay'),
     coinsurance: percent === null ? null : percent / 100,
     deductibleApplies: applies === 'yes',
   };

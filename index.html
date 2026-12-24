@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; worker-src 'self'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex">
-<title>What would your care cost? Colorado ski towns, Boulder and Denver</title>
+<title>Know Before You Go: Colorado care prices</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="map.css">
@@ -13,24 +13,10 @@
 <body>
 <header class="hero">
   <div class="wrap">
-    <h1>What would your care cost?</h1>
+    <h1>Know Before You Go</h1>
+    <p class="subtitle">Colorado care prices</p>
     <p>Compare what you'd pay in Colorado's ski towns, Boulder County and Denver.</p>
   </div>
-  <!-- The Flatirons in snow. Drawn for this page; colors come from style.css so it follows light and dark mode. -->
-  <svg class="scene" viewBox="0 40 1440 190" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-    <path class="far" d="M0 150 120 96 190 124 300 58 372 104 452 72 560 128 680 78 770 118 880 50 964 100 1050 70 1170 122 1290 74 1440 136V260H0Z"/>
-    <path class="far-snow" d="M300 58 372 104 340 98 318 112 296 92 262 104 240 94ZM880 50 964 100 926 94 900 112 874 88 838 100 820 88ZM1290 74 1352 100 1318 98 1296 110 1272 94 1236 106Z"/>
-    <path class="ridge" d="M0 206 150 176 300 182 430 128 520 100 600 84 690 92 780 80 870 98 960 122 1080 168 1230 160 1440 196V260H0Z"/>
-    <path class="slab" d="M430 216 528 124 546 112 560 134 584 216ZM530 216 646 96 668 82 684 108 712 216Z"/>
-    <path class="slab-edge" d="M546 112 560 134 584 216H558ZM668 82 684 108 712 216H680Z"/>
-    <path class="slab" d="M884 216 976 126 994 116 1006 138 1028 216Z"/><path class="slab-edge" d="M994 116 1006 138 1028 216H1004Z"/>
-    <path class="slab" d="M776 216 886 96 908 84 922 110 948 216Z"/><path class="slab-edge" d="M908 84 922 110 948 216H918Z"/>
-    <path class="slab" d="M640 216 766 78 792 62 810 92 844 216Z"/><path class="slab-edge" d="M792 62 810 92 844 216H806Z"/>
-    <path class="snow-cap" d="M546 112 528 124 474 175 500 160 512 146 530 138ZM668 82 646 96 578 166 610 146 624 126 650 112ZM792 62 766 78 692 159 728 136 742 114 772 96ZM908 84 886 96 850 136 872 124 880 112 896 106ZM994 116 976 126 944 157 962 148 970 138 984 132Z"/>
-    <path class="trees" d="M60 226l12-34 12 34ZM86 230l14-42 14 42ZM122 228l10-28 10 28ZM236 222l12-36 12 36ZM264 224l10-28 10 28ZM380 222l13-38 13 38ZM410 224l11-32 11 32ZM436 226l13-40 13 40ZM990 224l13-40 13 40ZM1020 226l11-30 11 30ZM1046 222l14-42 14 42ZM1180 224l12-34 12 34ZM1210 226l14-44 14 44ZM1330 228l12-36 12 36ZM1358 230l10-28 10 28Z"/>
-    <path class="snow" d="M0 218C180 196 330 204 520 208S860 196 1040 206 1300 220 1440 202V260H0Z"/>
-    <path class="tracks" d="M742 206c34 8 36 14 4 20s-36 14 6 20 40 10 22 16M752 206c34 8 36 14 4 20s-36 14 6 20 40 10 22 16"/>
-  </svg>
 </header>
 
 <main class="wrap">
@@ -59,22 +45,12 @@
             <option value="denver">Denver metro</option>
           </select>
         </div>
-        <div class="field">
-          <label for="care">Type of care</label>
-          <select id="care" required><option value="">Choose a type</option></select>
-        </div>
-        <div class="field" id="code-field" hidden>
-          <label for="code" id="code-label">Which one?</label>
-          <select id="code" required></select>
-        </div>
-        <div class="field" id="miles-field" hidden>
-          <label for="miles">Miles in the ambulance</label>
-          <input id="miles" type="number" inputmode="decimal" min="1" max="500" step="any" required aria-describedby="miles-hint">
-          <p class="hint" id="miles-hint">Each mile with you on board is billed. A guess is fine.</p>
-        </div>
       </div>
-      <p class="hint">Surgery and emergency room visits aren't included.</p>
-      <p class="hint" id="ambulance-note">Ambulance rides aren't included either: insurers' price files list almost no Colorado ambulance services. Ground ambulances are often out of network, and federal law protects you from surprise bills for helicopter rides but not for ground ambulances. Colorado law bars surprise bills from private ground ambulances, not from ones run by a town, county or district, and only for plans the state regulates. Many employer plans aren't.</p>
+      <ol id="services" class="services"></ol>
+      <button type="button" id="add-service" class="quiet">Add another service</button>
+      <p class="hint" id="services-hint">For a trip with several services, such as an X-ray and then an MRI, add each in the order it happens. Your deductible is used up in that order.</p>
+      <p class="hint">Surgery and emergency room visits aren't included yet.</p>
+      <p class="hint" id="ambulance-note">An ambulance ride is a typical Colorado charge, not your area's service: insurers' price files list almost no Colorado ambulance services. Ground ambulances are often out of network, and federal law protects you from surprise bills for helicopter rides but not for ground ambulances. Colorado law bars surprise bills from private ground ambulances, not from ones run by a town, county or district, and only for plans the state regulates. Many employer plans aren't.</p>
     </section>
 
     <section aria-labelledby="plan-title">
@@ -122,24 +98,7 @@
             It's read on this device and never uploaded.</p>
           <div id="sbc-result" role="status"></div>
         </div>
-        <p id="terms-for"></p>
-        <div class="row">
-          <div class="field">
-            <label for="copay">Copay</label>
-            <div class="unit"><span aria-hidden="true">$</span><input id="copay" type="number" inputmode="decimal" min="0" step="0.01" aria-describedby="share-hint"></div>
-          </div>
-          <div class="field">
-            <label for="coinsurance">Coinsurance</label>
-            <div class="unit after"><input id="coinsurance" type="number" inputmode="decimal" min="0" max="100" step="0.1" aria-describedby="share-hint"><span aria-hidden="true">%</span></div>
-          </div>
-          <fieldset class="field">
-            <legend>Deductible comes first?</legend>
-            <div class="choices">
-              <label><input type="radio" name="applies" value="yes"> Yes</label>
-              <label><input type="radio" name="applies" value="no"> No</label>
-            </div>
-          </fieldset>
-        </div>
+        <div id="terms-groups"></div>
         <p class="hint" id="share-hint">Starting guesses, so change them to your plan's: a $50 copay for office and urgent care visits, 20% coinsurance for scans and X-rays, and the deductible coming first. A copay is a flat amount, such as $75. Coinsurance is your percentage, such as 20%. Leave one blank if your plan doesn't have it.</p>
       </details>
     </section>

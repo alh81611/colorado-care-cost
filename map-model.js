@@ -1,6 +1,6 @@
 // Map logic with no page access, so Node can test it. Costs come ready-made from engine/cost.js; nothing is recalculated.
 import { range } from './form.js';
-import { costText, floorText, ratingWord, reasonText } from './wording.js';
+import { cashText, costText, floorText, ratingWord, reasonText } from './wording.js';
 
 const KM_PER_DEGREE = 111.32;
 const MID_LAT = 39.9; // the map is small enough to draw flat around one latitude
@@ -37,7 +37,7 @@ export function distanceText(start, place) {
 
 /** The words for one estimate: amount is the pin's first line. A missing price is always words, never $0. */
 export function costLabel(e) {
-  if (e.memberCost) return { full: true, amount: `${costText(e).short} · ${ratingWord(e)}`, detail: null };
+  if (e.memberCost) return { full: true, amount: `${costText(e).short} · ${ratingWord(e)}`, detail: cashText(e).short };
   return { full: false, amount: 'No full estimate', detail: floorText(e) };
 }
 
@@ -63,7 +63,10 @@ export function placeFacts(place, start) {
   else facts.push(['Why', reasonText(e, e.evidence.reasons[0])]);
   const network = e.evidence.reasons.slice(1).find((r) => r.key === 'networkUnknown');
   if (network) facts.push(['Network', reasonText(e, network)]);
-  if (e.cash.status === 'priced') facts.push(['Cash price, without insurance', `${range(e.cash)} (${e.cash.covers})`]);
+  if (e.cash.status === 'priced') {
+    const cheaper = cashText(e).cheaper ? ' It may be cheaper than your insured price.' : '';
+    facts.push(['Cash price, without insurance', `${range(e.cash)} (${e.cash.covers}).${cheaper} Cash usually doesn't count toward your deductible.`]);
+  }
   else facts.push(['Cash price, without insurance', e.cash.reason]);
   if (start) facts.push(['Distance', `${distanceText(start, place)} from the center of ${start.label}, in a straight line`]);
   return facts;

@@ -1,9 +1,9 @@
-import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllVisits } from './engine/cost.js';
+import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllTrips, estimateAllVisits, estimateTrip } from './engine/cost.js';
 import { findEmployer } from './engine/plans.js';
-import { CARE, DEFAULT_DEDUCTIBLE_LEFT, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, MENU, SAME_PRICES, THERAPY_NOTE, addressCase, ambulanceRide, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
-  planFromForm, range, rideMiles, termsSummary, therapyVisits, yearlyNotes } from './form.js';
+import { CARE, DEFAULT_DEDUCTIBLE_LEFT, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, SHOWN, SAME_PRICES, THERAPY_NOTE, addressCase, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
+  planFromForm, range, termsGroups, termsSummary, tripFromRows, tripTitle, yearlyNotes } from './form.js';
 import { addMap, loadMapData } from './map-page.js';
-import { costText, floorText, question, rangeText, ratingText, reasonText, rowReason } from './wording.js';
+import { cashText, costText, floorText, question, rangeText, ratingText, reasonText, rowReason, tripGaps } from './wording.js';
 import { distanceText, findStart, miles, placesForMap } from './map-model.js';
 import { el, loadJson } from './page.js';
 
@@ -11,23 +11,24 @@ const $ = (id) => document.getElementById(id);
 const BILLS = { facility: 'Facility', read: 'Radiologist', global: 'Scan and radiologist together', technical: 'Scan',
   visit: 'Visit', therapy: 'Therapy', equipment: 'Item', ride: 'Ride, base rate', mileage: 'Miles' };
 /** What one code of a series is, after its bill's name. */
-const PARTS = { 97161: 'evaluation', 97110: 'each 15 minutes', A0425: 'each mile', A0436: 'each mile' };
-const NUMBERS = ['deductible', 'oop', 'copay', 'coinsurance'];
+const PARTS = { 97161: 'evaluation', 97110: 'each 15 minutes' };
+const LEFT = ['deductible', 'oop'];
+const TRIP_NOTE = 'Your deductible is used up in the order the services are listed. Your insurer uses it up in the order the bills arrive, which can differ.';
 const FIRST_ROWS = 12;
 const MORE_ROWS = 25;
-const termsByCare = new Map(); // plan summary row -> what was typed or read for it, so one kind of care's terms never price another
-let termsKey = null; // the row the copay and coinsurance boxes hold now
+const termsByGroup = new Map(); // plan summary row -> {copay, coinsurance, applies, unread}, so one kind of care's terms never price another
 let sbcFields = null; // readSbc() of the chosen plan summary
-let unreadTerms = []; // form ids the plan summary had but we couldn't read
+let readingSbc = false; // a plan summary is being read: its terms are unknown until it is done
 let start = null; // the town or ZIP distances are measured from
 
 /* Results */
 
-function facts(e, place) {
+function facts(e, place, withAddress = true) {
   const items = [];
   const add = (name, value, hint) => items.push(el('div', {}, el('dt', { textContent: name }),
     el('dd', { textContent: value }), ...(hint ? [el('dd', { className: 'hint', textContent: hint })] : [])));
-  if (e.allowed) add("Total price before your plan's share", range(e.allowed));
+  if (e.allowed) add("Total price before your plan's share", range(e.allowed), e.ride && 'A typical Colorado charge, not a place\u2019s price.');
+  if (e.ride) add("Medicare's 2026 Colorado rate", range(e.ride.medicare), 'Urban rate to the rate for the most rural areas.');
   const bills = e.evidence.rating === 'not offered' ? [] : e.bills;
   for (const b of bills) {
     const name = PARTS[b.code] ? `${BILLS[b.bill]}, ${PARTS[b.code]}` : BILLS[b.bill];
@@ -35,8 +36,16 @@ function facts(e, place) {
     else add(name, 'No price');
   }
   if (e.cash.status === 'priced') add('Cash price without insurance', range(e.cash), `Covers the ${e.cash.covers}. Cash usually doesn't count toward your deductible.`);
-  add('Address', `${addressCase(`${place.address}, ${place.city}`)} ${place.zip}`);
+  if (withAddress && place) add('Address', `${addressCase(`${place.address}, ${place.city}`)} ${place.zip}`);
   return el('dl', {}, ...items);
+}
+
+/** The cost side of a row: the insured amount and its evidence, then the cash price beside it. */
+function costCell(e, amount) {
+  const cash = cashText(e);
+  return el('span', { className: 'cost' }, el('strong', { textContent: e.memberCost ? `Insurance: ${amount}` : amount }),
+    ...(e.memberCost ? [el('span', { className: `evidence ${e.evidence.rating}`, textContent: ratingText(e) })] : []),
+    el('span', { className: 'hint', textContent: cash.text }), ...(cash.cheaper ? [el('span', { className: 'cheaper', textContent: 'Cash may be cheaper' })] : []));
 }
 
 /** One place: a short line that opens for the details. */
@@ -50,11 +59,37 @@ function siteRow(e, place, at, code) {
   return el('li', { className: 'site', id: `site-${e.site.id}` }, el('details', {},
     el('summary', {},
       el('span', { className: 'who' }, el('strong', { textContent: e.site.name }), el('span', { className: 'hint', textContent: under })),
-      el('span', { className: 'cost' }, el('strong', { textContent: amount }),
-        ...(e.memberCost ? [el('span', { className: `evidence ${rating}`, textContent: ratingText(e) })] : []))),
+      costCell(e, amount)),
     el('div', { className: 'more' }, ...[rangeText(e), ...reasons.map((r) => reasonText(e, r))].filter(Boolean).map(hint),
       ...(ask ? [el('p', { className: 'ask' }, `Ask ${ask.who}: `, el('strong', { textContent: ask.text }))] : []),
       ...(rating === 'not offered' ? [hint(`Checked ${reasons[0].checkedOn}: ${reasons[0].source}`)] : []), facts(e, place))));
+}
+
+/** One service of a trip: its share within the trip, evidence and bills. service: the form's row. */
+function partBlock(t, p, service, place) {
+  const hint = (textContent) => el('p', { className: 'hint', textContent });
+  const title = careTitle(service.care, service.code, service.miles);
+  if (p.status === 'not listed') return el('div', { className: 'part' }, el('h3', { textContent: title }), hint('This place isn\u2019t listed for this kind of care.'));
+  const share = p.memberCost && t.memberCost ? costText(p).text : p.evidence.rating === 'not offered' ? 'Not offered' : 'No price';
+  const ask = question(p, service.code);
+  return el('div', { className: 'part' }, el('h3', { textContent: `${title}: ${share}` }),
+    ...[rangeText(p), ...p.evidence.reasons.map((r) => reasonText(p, r))].filter(Boolean).map(hint),
+    ...(ask ? [el('p', { className: 'ask' }, `Ask ${ask.who}: `, el('strong', { textContent: ask.text }))] : []), facts(p, place, false));
+}
+
+/** One place for a trip of several services: the total, then each service's share and evidence. trip: the form's services. */
+function tripRow(t, place, at, trip) {
+  const under = [addressCase(place.city), start && (at ? distanceText(start, at).replace('About ', '') : 'distance unknown'),
+    t.memberCost && rowReason(t)].filter(Boolean).join(' · ');
+  const amount = t.memberCost ? costText(t).text : tripGaps(t);
+  const hint = (textContent) => el('p', { className: 'hint', textContent });
+  const part = (p, i) => partBlock(t, p, trip[i], place);
+  return el('li', { className: 'site', id: `site-${t.site.id}` }, el('details', {},
+    el('summary', {},
+      el('span', { className: 'who' }, el('strong', { textContent: t.site.name }), el('span', { className: 'hint', textContent: under })),
+      costCell(t, amount)),
+    el('div', { className: 'more' }, ...(t.memberCost ? [hint(`Evidence is rated by the weakest service. ${reasonText(t, t.evidence.reasons[0])}`)] : []),
+      ...t.parts.map(part), hint(`Address: ${addressCase(`${place.address}, ${place.city}`)} ${place.zip}`))));
 }
 
 /** A list that shows a few rows at a time. reveal(id) adds rows until that place is on the page, and returns its row or null. */
@@ -88,9 +123,55 @@ function today() {
   return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
 }
 
-function showResults({ prices, care, code, miles, plan, mapData }) {
-  const visits = { THERAPY: () => therapyVisits(Number(code)), AMBULANCE: () => ambulanceRide(code, miles) }[care];
-  const all = visits ? estimateAllVisits(prices, visits(), plan, today()) : estimateAll(prices, code, plan, today());
+/** The engine's services for a trip and the money left, which every group's plan holds the same. */
+function tripServices(trip, plans) {
+  const left = plans.get(CARE[trip[0].care].terms);
+  const services = trip.map((s) => {
+    const { copay, coinsurance, deductibleApplies } = plans.get(CARE[s.care].terms);
+    const terms = { copay, coinsurance, deductibleApplies };
+    return s.ride ? { ride: s.ride, terms } : { visits: s.visits, terms };
+  });
+  return { left, services };
+}
+
+/** Every place's estimate for the trip, and how to draw one row. One service keeps the page's single-service rows. */
+function estimates(prices, trip, plans) {
+  if (trip.length === 1) {
+    const [{ care, code, visits }] = trip;
+    const plan = plans.get(CARE[care].terms);
+    const all = care === 'THERAPY' ? estimateAllVisits(prices, visits, plan, today()) : estimateAll(prices, code, plan, today());
+    return { all, row: (e, place, at) => siteRow(e, place, at, code),
+      missingNote: 'At least one price is missing, or the place doesn\u2019t offer this. "At least" amounts leave out the missing bills.' };
+  }
+  const { left, services } = tripServices(trip, plans);
+  return { all: estimateAllTrips(prices, services, left, today()), row: (t, place, at) => tripRow(t, place, at, trip),
+    missingNote: 'These places lack at least one of the services, or a price for it. A place has a total only if it has every service.' };
+}
+
+/** The notes under the results: what each kind of care takes for granted. */
+function showAssumptions(trip) {
+  const notes = trip.flatMap(({ care }) => [...(CARE_ASSUMPTIONS[care] ?? ASSUMPTIONS), ...(care === 'THERAPY' ? [THERAPY_NOTE] : [])]);
+  $('assumptions').replaceChildren(...[...new Set([...notes, ...(trip.length > 1 ? [TRIP_NOTE] : [])])].map((a) => el('li', { textContent: a })));
+}
+
+/** A trip of ambulance rides only: one typical charge, not tied to any place, so no list or map. */
+function showRides(prices, trip, plans) {
+  const { left, services } = tripServices(trip, plans);
+  const t = estimateTrip(prices, null, services, left, today());
+  const hint = (textContent) => el('p', { className: 'hint', textContent });
+  $('results').replaceChildren(el('div', { className: 'results-head' }, el('h2', { id: 'results-title', textContent: tripTitle(trip), tabIndex: -1 }),
+    hint('Insurers\u2019 price files list almost no Colorado ambulance services, so this is a typical charge, not your area\u2019s service.')),
+  el('div', { className: 'ride-result' },
+    el('p', {}, costCell(t, costText(t).text)),
+    ...(trip.length > 1 ? [hint(`Evidence is rated by the weakest service. ${reasonText(t, t.evidence.reasons[0])}`)] : []),
+    ...t.parts.map((p, i) => partBlock(t, p, trip[i], null))));
+  $('results').hidden = false;
+  showAssumptions(trip);
+}
+
+function showResults({ prices, trip, plans, mapData }) {
+  if (trip.every((s) => s.ride)) return showRides(prices, trip, plans);
+  const { all, row: drawRow, missingNote } = estimates(prices, trip, plans);
   const places = new Map(prices.sites.map((s) => [s.id, s]));
   const done = all.filter((e) => e.memberCost);
   const rest = all.filter((e) => !e.memberCost);
@@ -100,7 +181,7 @@ function showResults({ prices, care, code, miles, plan, mapData }) {
   const points = new Map(mapData ? Object.entries(mapData.coordinates.places) : []);
   let [map, full, partial] = [null, null, null];
 
-  const heading = el('h2', { id: 'results-title', textContent: careTitle(care, code, miles), tabIndex: -1 });
+  const heading = el('h2', { id: 'results-title', textContent: tripTitle(trip), tabIndex: -1 });
   const count = done.length ? `Full estimates for ${done.length} of ${all.length} places.` : `No full estimates on this network. Places listed: ${all.length}.`;
   const lists = el('div', { className: 'lists' });
   const mapBox = el('div', { className: 'map-section' });
@@ -115,11 +196,11 @@ function showResults({ prices, care, code, miles, plan, mapData }) {
   function drawLists() {
     const far = (e) => (points.has(e.site.id) ? miles(start, points.get(e.site.id)) : Infinity);
     const order = (items) => (start && sort.value === 'near' ? items.map((e) => [far(e), e]).sort(([a], [b]) => (a === b ? 0 : a - b)).map(([, e]) => e) : items);
-    const row = (e) => siteRow(e, places.get(e.site.id), points.get(e.site.id), code);
+    const row = (e) => drawRow(e, places.get(e.site.id), points.get(e.site.id));
     full = pagedList(order(done), row, FIRST_ROWS);
     partial = pagedList(order(rest), row, FIRST_ROWS);
     const others = el('details', { className: 'others', open: !done.length }, el('summary', { textContent: `${rest.length} without a full estimate` }),
-      el('p', { className: 'hint', textContent: 'At least one price is missing, or the place doesn\u2019t offer this. "At least" amounts leave out the missing bills.' }), ...partial.nodes);
+      el('p', { className: 'hint', textContent: missingNote }), ...partial.nodes);
     lists.replaceChildren(...(done.length ? full.nodes : []), ...(rest.length ? [others] : []));
     sort.disabled = !start;
   }
@@ -186,51 +267,133 @@ function showResults({ prices, care, code, miles, plan, mapData }) {
     input.disabled = true;
     drawLists();
   }
-  $('assumptions').replaceChildren(...[...(CARE_ASSUMPTIONS[care] ?? ASSUMPTIONS), ...(care === 'THERAPY' ? [THERAPY_NOTE] : [])]
-    .map((a) => el('li', { textContent: a })));
+  showAssumptions(trip);
 }
 
 /* Form */
 
-const terms = () => ({ copay: $('copay').value, coinsurance: $('coinsurance').value,
-  applies: document.querySelector('[name=applies]:checked')?.value, unread: unreadTerms });
+/** The care chosen in each service row so far; rows with no care yet are left out. */
+const chosenCares = () => [...$('services').children].map((_, i) => $(`care-${i}`).value).filter(Boolean);
+/** The terms groups the chosen care needs, each once, in order. */
+const chosenGroups = () => [...new Set(chosenCares().map((care) => CARE[care].terms))];
+/** A terms group's name in messages, such as "imaging". */
+const groupWhat = (group) => Object.values(CARE).find((c) => c.terms === group).what;
 
-/** Replace every plan term at once, so terms from an earlier file or another kind of care can't mix with these. */
-function setTerms(values, unread) {
+/** A terms group's starting values: the plan summary's, else the starting guesses. */
+function initialTerms(group) {
+  if (readingSbc) return { copay: '', coinsurance: '', applies: undefined, unread: ['copay', 'coinsurance', 'applies'] };
+  const { values, unread } = sbcFields ? fromSbc(sbcFields, group) : { values: {}, unread: [] };
   // Starting guesses fill the boxes only when the plan summary gave neither term, so a read copay never meets a guessed
-  // coinsurance. "No copay" read from a summary stays blank.
+  // coinsurance. "No copay" read from a summary stays blank. "Deductible comes first" starts at yes whenever the summary
+  // didn't say, whatever it said about the copay.
   const guess = !('copay' in values) && !('coinsurance' in values);
-  // "Deductible comes first" starts at yes whenever the summary didn't say, whatever it said about the copay.
-  const starts = startingTerms(termsKey);
-  const start = { ...(guess ? starts : { copay: '', coinsurance: '' }), applies: starts.applies };
-  unreadTerms = unread.filter((id) => !start[id]);
-  $('copay').value = values.copay ?? start.copay;
-  $('coinsurance').value = values.coinsurance ?? start.coinsurance;
-  const applies = values.applies ?? start.applies;
-  document.querySelectorAll('[name=applies]').forEach((r) => { r.checked = r.value === applies; });
+  const starts = startingTerms(group);
+  const begin = { ...(guess ? starts : { copay: '', coinsurance: '' }), applies: starts.applies };
+  return { copay: values.copay ?? begin.copay, coinsurance: values.coinsurance ?? begin.coinsurance, applies: values.applies ?? begin.applies,
+    unread: unread.filter((id) => !begin[id]) };
+}
+
+/** What a terms group's boxes hold now, or what was kept for it while its boxes are not drawn. */
+function readTerms(group) {
+  const kept = termsByGroup.get(group);
+  if (!kept) throw new Error(`no terms for ${group}`);
+  if (!$(`copay-${group}`)) return kept;
+  return { copay: $(`copay-${group}`).value, coinsurance: $(`coinsurance-${group}`).value,
+    applies: document.querySelector(`[name=applies-${group}]:checked`)?.value, unread: kept.unread };
+}
+
+/** Draw one block of copay and coinsurance boxes for each terms group the chosen care needs, keeping what was typed. */
+function drawTerms() {
+  for (const group of termsByGroup.keys()) termsByGroup.set(group, readTerms(group));
+  const groups = chosenGroups();
+  for (const group of groups) if (!termsByGroup.has(group)) termsByGroup.set(group, initialTerms(group));
+  const box = (group, key, label, unit) => {
+    const input = el('input', { id: `${key}-${group}`, type: 'number', inputMode: 'decimal', min: '0', step: key === 'copay' ? '0.01' : '0.1',
+      value: termsByGroup.get(group)[key] });
+    if (key === 'coinsurance') input.max = '100';
+    input.setAttribute('aria-describedby', 'share-hint');
+    const sign = el('span', { textContent: unit });
+    sign.setAttribute('aria-hidden', 'true');
+    return el('div', { className: 'field' }, el('label', { htmlFor: input.id, textContent: label }),
+      el('div', { className: key === 'copay' ? 'unit' : 'unit after' }, ...(key === 'copay' ? [sign, input] : [input, sign])));
+  };
+  const blocks = groups.map((group) => {
+    const radio = (value, text) => el('label', {}, el('input', { type: 'radio', name: `applies-${group}`, value, checked: termsByGroup.get(group).applies === value }), ` ${text}`);
+    return el('div', { className: 'terms-group' }, el('p', { textContent: `Your plan's terms for ${groupWhat(group)}:` }),
+      el('div', { className: 'row' }, box(group, 'copay', 'Copay', '$'), box(group, 'coinsurance', 'Coinsurance', '%'),
+        el('fieldset', { className: 'field', id: `applies-${group}` }, el('legend', { textContent: 'Deductible comes first?' }),
+          el('div', { className: 'choices' }, radio('yes', 'Yes'), radio('no', 'No')))));
+  });
+  $('terms-groups').replaceChildren(...(blocks.length ? blocks : [el('p', { textContent: 'Choose a type of care first. Terms differ by care.' })]));
   showTerms();
 }
 
 function showTerms() {
-  $('terms-summary').textContent = termsSummary(terms());
+  const groups = chosenGroups();
+  if (!groups.length) {
+    $('terms-summary').textContent = 'Choose a type of care first.';
+    return;
+  }
+  const name = (g) => `${groupWhat(g)[0].toUpperCase()}${groupWhat(g).slice(1)}`;
+  $('terms-summary').textContent = groups.length === 1 ? termsSummary(readTerms(groups[0]))
+    : groups.map((g) => `${name(g)}: ${termsSummary(readTerms(g))}`).join(' ');
 }
 
-/** Show the terms for the chosen kind of care: what was typed for it before, else what the plan summary says. */
-function switchTerms() {
-  const next = CARE[$('care').value]?.terms ?? null;
-  if (next === termsKey) return;
-  if (termsKey) termsByCare.set(termsKey, terms());
-  termsKey = next;
-  const kept = next && termsByCare.get(next);
-  if (kept) setTerms(kept, kept.unread);
-  else fillFromSbc();
-  $('terms-for').textContent = next ? `Your plan's terms for ${CARE[$('care').value].what}:` : 'Choose a type of care first. Terms differ by care.';
+/** Replace every terms group with the plan summary's, or with the starting guesses when there is none. */
+function resetTerms() {
+  termsByGroup.clear();
+  $('terms-groups').replaceChildren();
+  drawTerms();
 }
 
-function fillFromSbc() {
-  if (!sbcFields || !termsKey) return setTerms({}, []);
-  const { values, unread } = fromSbc(sbcFields, termsKey);
-  return setTerms(values, unread);
+/** Add a service row: type of care, which one, and miles for an ambulance ride. -> its care menu. */
+function addService() {
+  const i = $('services').children.length;
+  const care = el('select', { id: `care-${i}`, required: true }, el('option', { value: '', textContent: 'Choose a type' }),
+    ...SHOWN.map((value) => el('option', { value, textContent: CARE[value].name })));
+  const code = el('select', { id: `code-${i}`, required: true });
+  const miles = el('input', { id: `miles-${i}`, type: 'number', inputMode: 'decimal', min: '1', max: '500', step: 'any', required: true, value: String(DEFAULT_MILES) });
+  miles.setAttribute('aria-describedby', `miles-hint-${i}`);
+  const codeLabel = el('label', { htmlFor: code.id, textContent: 'Which one?' });
+  const codeField = el('div', { className: 'field', hidden: true }, codeLabel, code);
+  const milesField = el('div', { className: 'field', hidden: true }, el('label', { htmlFor: miles.id, textContent: 'Miles in the ambulance' }), miles,
+    el('p', { className: 'hint', id: `miles-hint-${i}`, textContent: 'Each mile with you on board is billed. A guess is fine.' }));
+  const fields = [el('div', { className: 'field' }, el('label', { htmlFor: care.id, textContent: i ? `Service ${i + 1}` : 'Type of care' }), care), codeField, milesField];
+  const remove = i ? [el('button', { type: 'button', className: 'quiet remove', textContent: 'Remove', onclick: () => removeService(i) })] : [];
+  care.addEventListener('input', () => { // 'input', so the terms are drawn before the form's own input handler reads them
+    const chosen = CARE[care.value];
+    codeField.hidden = !chosen || Object.keys(chosen.codes).length === 1; // one option is already chosen
+    milesField.hidden = care.value !== 'AMBULANCE';
+    if (chosen) {
+      codeLabel.textContent = chosen.label;
+      fillMenu(code, 'Choose one', chosen.codes);
+      if (chosen.start) code.value = chosen.start; // a starting guess the person can change
+    } else {
+      code.replaceChildren();
+    }
+    drawTerms();
+  });
+  $('services').append(el('li', { className: 'service' }, el('div', { className: 'row' }, ...fields), ...remove));
+  return care;
+}
+
+/** The service rows as form strings. */
+const serviceRows = () => [...$('services').children].map((_, i) => ({ care: $(`care-${i}`).value, code: $(`code-${i}`).value, miles: $(`miles-${i}`).value }));
+
+/** Remove one service row, keeping the others' choices in order. */
+function removeService(at) {
+  const rows = serviceRows().filter((_, i) => i !== at);
+  $('services').replaceChildren();
+  rows.forEach((r, i) => {
+    const care = addService();
+    care.value = r.care;
+    care.dispatchEvent(new Event('change'));
+    $(`code-${i}`).value = r.code;
+    $(`miles-${i}`).value = r.miles;
+  });
+  clearResults();
+  drawTerms();
+  $('add-service').focus();
 }
 
 function clearResults() {
@@ -253,7 +416,9 @@ function fail(error) {
     $('error').textContent = "Something went wrong, so there's no estimate to show. Reload the page and try again.";
     return;
   }
-  const control = $(error.field) ?? document.querySelector(`[name=${error.field}]`);
+  const found = $(error.field);
+  const control = found?.tagName === 'FIELDSET' ? found.querySelector('input') : found;
+  if (!control) throw new Error(`no form control for ${error.field}`);
   const section = control.closest('details');
   if (section) section.open = true;
   control.closest('.field').append($('error')); // beside the answer to fix, so it's in view on a phone
@@ -264,32 +429,34 @@ function fail(error) {
   control.closest('.field').scrollIntoView({ block: 'center' });
 }
 
-const answers = () => ['area', 'care', 'code', 'miles', 'insurer', 'network', ...NUMBERS].map((id) => $(id).value).join('|') + terms().applies;
+const answers = () => JSON.stringify([['area', 'insurer', 'network', ...LEFT].map((id) => $(id).value), serviceRows(),
+  chosenGroups().map((g) => readTerms(g))]);
 
 $('form').addEventListener('submit', async (event) => {
   event.preventDefault();
   clearResults();
   const button = $('form').querySelector('[type=submit]');
   try {
-    const [area, care, code, insurer, network] = ['area', 'care', 'code', 'insurer', 'network'].map((id) => $(id).value);
+    const [area, insurer, network] = ['area', 'insurer', 'network'].map((id) => $(id).value);
     if (!area) throw new FormError('area', 'Choose an area.');
-    if (!care) throw new FormError('care', 'Choose a type of care.');
-    if (!code) throw new FormError('code', 'Choose one.');
-    const miles = care === 'AMBULANCE' ? rideMiles($('miles').value) : null;
+    const trip = tripFromRows(serviceRows());
     if (!insurer) throw new FormError('insurer', 'Choose an insurer.');
     if (!network) throw new FormError('network', 'Choose a network, or find it by employer below.');
-    const plan = planFromForm({
-      ...Object.fromEntries(NUMBERS.map((id) => [id, $(id).value])),
-      ...terms(),
-      badInput: NUMBERS.filter((id) => $(id).validity.badInput),
-    }, CARE[care].what);
+    const plans = new Map(termsGroups(trip).map((group) => {
+      const ids = { copay: `copay-${group}`, coinsurance: `coinsurance-${group}`, applies: `applies-${group}` };
+      return [group, planFromForm({
+        ...Object.fromEntries(LEFT.map((id) => [id, $(id).value])),
+        ...readTerms(group),
+        badInput: [...LEFT, ids.copay, ids.coinsurance].filter((id) => $(id).validity.badInput),
+      }, groupWhat(group), ids)];
+    }));
     const asked = answers();
     button.textContent = 'Loading prices…';
     const [file, mapData] = await Promise.all([loadJson(`prices/${area}/${network}.json`),
       loadMapData(area).catch((error) => { console.error(error); return null; })]); // without the map, the list still has every price
     if (asked !== answers()) return;
     const prices = { ...file, sites: file.sites.map((s) => ({ ...s, name: placeName(s.name) })) };
-    showResults({ prices, care, code, miles, plan, mapData });
+    showResults({ prices, trip, plans, mapData });
     const money = (id) => range({ low: Number($(id).value), high: Number($(id).value) });
     $('answers-text').textContent = [$('area').selectedOptions[0].textContent.split(' (')[0],
       [INSURERS[insurer].name, INSURERS[insurer].networks[network]].join(' '), `${money('deductible')} deductible left`,
@@ -323,17 +490,9 @@ function fillMenu(select, placeholder, options) {
     ...entries.map(([value, textContent]) => el('option', { value, textContent })));
 }
 
-$('care').addEventListener('change', () => {
-  const care = CARE[$('care').value];
-  $('code-field').hidden = !care || Object.keys(care.codes).length === 1; // one option is already chosen
-  $('miles-field').hidden = $('care').value !== 'AMBULANCE';
-  if (care) {
-    $('code-label').textContent = care.label;
-    fillMenu($('code'), 'Choose one', care.codes);
-  } else {
-    $('code').replaceChildren();
-  }
-  switchTerms();
+$('add-service').addEventListener('click', () => {
+  addService().focus();
+  clearResults();
 });
 
 $('insurer').addEventListener('change', () => {
@@ -382,8 +541,8 @@ $('sbc').addEventListener('change', async () => {
   out.replaceChildren();
   if (!file) return;
   sbcFields = null;
-  termsByCare.clear(); // a new plan replaces every kind of care's terms
-  setTerms({}, ['copay', 'coinsurance', 'applies']); // unknown until this file is read
+  readingSbc = true; // a new plan replaces every kind of care's terms, unknown until this file is read
+  resetTerms();
   out.textContent = 'Reading your plan summary…';
   try {
     const [pdfjs, { pdfPages }, { readSbc }] = await Promise.all([
@@ -392,27 +551,27 @@ $('sbc').addEventListener('change', async () => {
     const pages = await pdfPages(pdfjs, new Uint8Array(await file.arrayBuffer()));
     if (file !== $('sbc').files[0]) return; // another file was picked meanwhile
     sbcFields = readSbc(pages);
-    fillFromSbc();
+    readingSbc = false;
+    resetTerms();
     clearResults();
+    const unread = [...termsByGroup.values()].some((t) => t.unread.length);
     out.replaceChildren(...[
-      termsKey ? 'Done. Check the boxes below.' : 'Done. Choose a type of care to see its terms.',
+      termsByGroup.size ? 'Done. Check the boxes below.' : 'Done. Choose a type of care to see its terms.',
       ...yearlyNotes(sbcFields),
-      unreadTerms.length && "Some of it couldn't be read. Enter the blanks yourself, or 0 if your plan has none.",
+      unread && "Some of it couldn't be read. Enter the blanks yourself, or 0 if your plan has none.",
     ].filter(Boolean).map((t) => el('p', { textContent: t })));
   } catch (error) {
     console.error(error);
     if (file !== $('sbc').files[0]) return;
-    setTerms({}, []); // nothing was read, so the person is entering their own terms: blank means "none" again
+    readingSbc = false;
+    resetTerms(); // nothing was read, so the person is entering their own terms: blank means "none" again
     out.textContent = "Couldn't read that file. It may be a scan or not a PDF. Enter your plan details below.";
   }
 });
 
-$('care').append(...MENU.map((value) => el('option', { value, textContent: CARE[value].name })));
+addService();
 $('insurer').append(...Object.entries(INSURERS).map(([value, { name }]) => el('option', { value, textContent: name })));
 $('assumptions').append(...ASSUMPTIONS.map((a) => el('li', { textContent: a })));
-$('terms-for').textContent = 'Choose a type of care first. Terms differ by care.';
-$('miles').value = String(DEFAULT_MILES);
 $('oop').value = String(DEFAULT_OOP_LEFT);
 $('deductible').value = String(DEFAULT_DEDUCTIBLE_LEFT);
-setTerms({}, []);
-showTerms();
+drawTerms();

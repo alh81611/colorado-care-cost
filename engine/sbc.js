@@ -196,6 +196,7 @@ const ROWS = {
     /primary care|office visit|\bPCP\b/i],
   specialistVisit: [/^Specialist visit/i, /^Specialist visit$/i, 'specialist visit', /specialist|office visit/i],
   xray: [/^Diagnostic test/i, /^Diagnostic test \(x-ray, blood work\)$/i, 'X-ray', /x-?ray|diagnostic test/i],
+  emergency: [/^Emergency\b/i, /^Emergency room care$/i, 'emergency room care', /emergency room|\bER\b/],
   ambulance: [/^Emergency\b/i, /^Emergency medical transportation$/i, 'emergency transport', /ambulance|transport/i],
   urgentCare: [/^Urgent care/i, /^Urgent care$/i, 'urgent care', /urgent/i],
   therapy: [/^Rehabilitation/i, /^Rehabilitation services$/i, 'physical therapy', /rehabilitat|therap/i],

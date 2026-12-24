@@ -1,13 +1,15 @@
 // Cost engine: what one person would pay for care at one site, from a data/prices/{area}/{network}.json file.
 // estimate() is one scan, X-ray, visit or brace. estimateVisits() is several visits in a row, such as physical therapy, or
-// one visit with several codes, such as an ambulance ride and its miles.
-// Plain ES module with no imports, so it runs unchanged in a browser. Sums are done in whole cents.
+// one visit with several codes. estimateRide() is a typical ambulance charge, not tied to a place (engine/ambulance.js).
+// Plain ES module that imports only engine/ambulance.js, so it runs unchanged in a browser. Sums are done in whole cents.
 //
 // Plan terms for that kind of care (dollars, except coinsurance):
 //   deductibleRemaining, oopRemaining   what is left this year, for this person
 //   copay              dollars per scan, visit or item, or null if there is none
 //   coinsurance        fraction (0.2 = 20%), or null if there is none
 //   deductibleApplies  true if the deductible comes before the copay or coinsurance
+
+import { typicalRide } from './ambulance.js';
 
 export const ASSUMPTIONS = [
   'The scan is in network, covered and approved by the plan.',
@@ -25,11 +27,16 @@ export const CARE_ASSUMPTIONS = {
   URGENT: [IN_NETWORK, 'One flat urgent care fee. Some centers bill an office visit instead, and X-rays or splints may be on top.'],
   THERAPY: [IN_NETWORK, 'The copay is charged once per visit.', "The plan's yearly limit on therapy visits is not checked."],
   EQUIPMENT: [IN_NETWORK, 'A new item, bought once. Fitting, rental and the visit where it is ordered are not included.'],
-  AMBULANCE: ["You usually don't choose the ambulance. The service that covers where you are comes, and each row is one service's price with your insurer.",
+  AMBULANCE: ["You usually don't choose the ambulance. The service that covers where you are comes. Insurers' price files list almost no Colorado ambulance services, so the ride is a typical charge: Medicare's 2026 Colorado rate times what commercial plans are reported to pay. It is the same at every place.",
     'One emergency ride. Miles count only with you on board. Care at the hospital is billed separately.',
-    "A service with no price here may be out of network. Federal law protects you from surprise bills for helicopter rides but not for ground ambulances. Colorado law bars them from private ground ambulances, not from ones run by a town, county or district, and only for plans the state regulates. Many employer plans aren't."],
+    "Ground ambulances are often out of network. Federal law protects you from surprise bills for helicopter rides but not for ground ambulances. Colorado law bars them from private ground ambulances, not from ones run by a town, county or district, and only for plans the state regulates. Many employer plans aren't."],
+  ER: ['The care is covered by the plan.',
+    'One emergency room visit at the level you chose. The hospital sets the level afterwards from how complex your care was. Level 4 is our starting guess.',
+    'Tests, scans, medicines and procedures in the emergency room are billed on top, and so is a hospital stay.',
+    "Federal law (the No Surprises Act): for emergency care, an out-of-network hospital or ER doctor can't charge you more than your in-network share, and that share counts toward your in-network deductible and out-of-pocket max. Care after you are stable can differ if you sign a consent form."],
 };
 
+const NO_RIDE_CASH = 'No cash price is listed for ambulance rides.';
 const cents = (dollars) => Math.round(dollars * 100);
 const toDollars = (c) => c / 100;
 
@@ -40,8 +47,9 @@ function money(value, name) {
   return cents(value);
 }
 
-function checkPlan(plan) {
-  const { copay, coinsurance, deductibleApplies } = plan;
+/** One kind of care's terms -> cents and a fraction. */
+function checkTerms(terms) {
+  const { copay, coinsurance, deductibleApplies } = terms;
   if (typeof deductibleApplies !== 'boolean') throw new Error('deductibleApplies must be true or false');
   if (copay === undefined || coinsurance === undefined) {
     throw new Error('copay and coinsurance must both be given; use null for "none"');
@@ -53,12 +61,33 @@ function checkPlan(plan) {
     throw new Error(`coinsurance must be a fraction from 0 to 1 (20% is 0.2), got ${JSON.stringify(coinsurance)}`);
   }
   return {
-    deductible: money(plan.deductibleRemaining, 'deductibleRemaining'),
-    oop: money(plan.oopRemaining, 'oopRemaining'),
     copay: copay === null ? 0 : money(copay, 'copay'),
     coinsurance: coinsurance ?? 0, // null means "no coinsurance", checked above
     deductibleApplies,
   };
+}
+
+/** What is left this year -> cents. */
+const checkMoney = (m) => ({ deductible: money(m.deductibleRemaining, 'deductibleRemaining'), oop: money(m.oopRemaining, 'oopRemaining') });
+
+/**
+ * The person's share in cents of each line, in order: [{allowed (dollars), terms}]. For each line: deductible (if its terms
+ * say so), then copay, then coinsurance. Every line uses up what is left of one deductible and one out-of-pocket max.
+ */
+function lineShares(lines, left) {
+  const m = checkMoney(left);
+  let [deductibleLeft, oopLeft] = [m.deductible, m.oop];
+  return lines.map(({ allowed, terms }) => {
+    const p = checkTerms(terms);
+    const total = money(allowed, 'allowed amount');
+    const deductible = p.deductibleApplies ? Math.min(total, deductibleLeft) : 0;
+    const copay = Math.min(p.copay, total - deductible);
+    const coinsurance = Math.round((total - deductible - copay) * p.coinsurance);
+    const paid = Math.min(deductible + copay + coinsurance, oopLeft);
+    deductibleLeft -= deductible;
+    oopLeft -= paid;
+    return paid;
+  });
 }
 
 /**
@@ -66,17 +95,9 @@ function checkPlan(plan) {
  * Each visit uses up what is left of the deductible and the out-of-pocket max for the next.
  */
 export function memberShareOfVisits(allowedPerVisit, plan) {
-  const p = checkPlan(plan);
-  let [deductibleLeft, oopLeft] = [p.deductible, p.oop];
-  for (const allowed of allowedPerVisit) {
-    const total = money(allowed, 'allowed amount');
-    const deductible = p.deductibleApplies ? Math.min(total, deductibleLeft) : 0;
-    const copay = Math.min(p.copay, total - deductible);
-    const coinsurance = Math.round((total - deductible - copay) * p.coinsurance);
-    deductibleLeft -= deductible;
-    oopLeft -= Math.min(deductible + copay + coinsurance, oopLeft);
-  }
-  return toDollars(p.oop - oopLeft);
+  checkTerms(plan);
+  checkMoney(plan);
+  return toDollars(lineShares(allowedPerVisit.map((allowed) => ({ allowed, terms: plan })), plan).reduce((t, c) => t + c, 0));
 }
 
 /** The person's share of one allowed amount. */
@@ -84,7 +105,9 @@ export const memberShare = (allowed, plan) => memberShareOfVisits([allowed], pla
 
 const SCANS = ['MRI', 'CT', 'XRAY'];
 const MAX_AGE = { 'insurer file': 180, 'hospital file': 365 }; // days; a judgment call
-const FEW_RADIOLOGISTS = 5; // a judgment call
+const FEW_PROVIDERS = 5; // a judgment call
+/** Bills priced as a range over providers you don't choose, wherever they work: who they are, and the note when few are listed. */
+const ROAMING = { read: ['radiologists', 'fewRadiologists'], doctor: ['ER doctors', 'fewDoctors'] };
 // What each price basis says about the evidence. A basis that isn't here stops the estimate.
 const BASES = {
   negotiated: null,
@@ -92,6 +115,8 @@ const BASES = {
   'per diem as visit': 'dailyRate',
   'range over radiologists in the area': null,
   'range over radiologists in all areas on this site': null,
+  'range over ER doctors in the area': null,
+  'range over ER doctors in all areas on this site': null,
   'range over plans': null, // always from a hospital file, which has its own reason
   'percent of list price, range over plans': null,
   'range over UnitedHealthcare plans, not specific to Choice Plus': null, // carries caveats
@@ -135,9 +160,10 @@ function rateEvidence(bills, care, service, asOf) {
     if (BASES[b.basis]) found.add(BASES[b.basis] === 'dailyRate' && care === 'MRI' ? 'dailyRateMri' : BASES[b.basis]);
     const days = today - dayNumber(b.sourceDate, `${b.bill}: the file date`);
     if (days > MAX_AGE[b.source]) age = Math.max(age, days);
-    if (b.bill === 'read') {
-      if (!Number.isInteger(b.providers)) throw new Error('read: the price file does not say how many radiologists are listed');
-      if (b.providers < FEW_RADIOLOGISTS) found.add('fewRadiologists');
+    if (b.bill in ROAMING) {
+      const [who, few] = ROAMING[b.bill];
+      if (!Number.isInteger(b.providers)) throw new Error(`${b.bill}: the price file does not say how many ${who} are listed`);
+      if (b.providers < FEW_PROVIDERS) found.add(few);
     } else if (b.source === 'insurer file' && b.low !== b.high) found.add('severalPrices');
     if (b.bill === 'facility' && b.source === 'insurer file') {
       const key = { agrees: 'sourcesAgree', differs: 'sourcesDiffer', mixed: 'sourcesMixed', null: 'oneSource' }[b.secondSource];
@@ -149,7 +175,7 @@ function rateEvidence(bills, care, service, asOf) {
   if (unsure) found.add(unsure);
   const pick = (keys) => keys.filter((k) => found.has(k)).map((key) => (key === 'oldFile' ? { key, days: age } : { key }));
   const low = pick(['notConfirmed', ...CAVEATS, 'dailyRate', 'severalPlans', 'flatTherapy', 'defaultFee', 'sourcesDiffer', 'oldFile']);
-  const notes = pick(['sourcesAgree', 'notChecked', 'dailyRateMri', 'fewRadiologists', 'severalPrices', 'sourcesMixed']);
+  const notes = pick(['sourcesAgree', 'notChecked', 'dailyRateMri', 'fewRadiologists', 'fewDoctors', 'severalPrices', 'sourcesMixed']);
   if (low.length) return { rating: 'low', reasons: [...low, ...notes] };
   // High is for scans only: there, one bill can hold everything. Other care can bring extra bills or an unknown number of units.
   const [only] = bills;
@@ -170,7 +196,7 @@ function look(prices, siteId, code) {
   let entry = site.codes[code];
   if (!entry) {
     if (!prices.noPriceReason) throw new Error('the price file does not say why a price is absent');
-    const bill = info.bill ?? { VISIT: 'visit', URGENT: 'visit', THERAPY: 'therapy', EQUIPMENT: 'equipment' }[info.modality] ?? 'global';
+    const bill = info.bill ?? { VISIT: 'visit', URGENT: 'visit', THERAPY: 'therapy', EQUIPMENT: 'equipment', ER: 'facility' }[info.modality] ?? 'global';
     entry = { bills: [{ bill, status: 'missing', reason: prices.noPriceReason }], cash: { status: 'missing', reason: 'No cash price found for this site.' } };
   }
   const { bills, cash } = entry;
@@ -256,19 +282,111 @@ export function estimateVisits(prices, siteId, visits, plan, asOf) {
     memberCost: cost && cost.memberCost,
     planSetsAmount: Boolean(cost?.planSetsAmount),
     atLeast: null, // a visit with a code missing has no useful floor
-    cash: { status: 'missing', reason: care === 'AMBULANCE' ? 'No cash price is listed for ambulance rides.' : 'Cash prices are not worked out for a series of visits.' },
+    // One visit of one code, once: that code's cash price is the visit's. Anything more has no cash total.
+    cash: care === 'AMBULANCE' ? { status: 'missing', reason: NO_RIDE_CASH }
+      : visits.length === 1 && visits[0].length === 1 && visits[0][0].units === 1 ? found.get(codes[0]).cash
+        : { status: 'missing', reason: 'Cash prices are not worked out for a series of visits.' },
   }, { care, service, bills }, plan, asOf);
 }
 
-/** Every site listed for one kind of care, by the high end of the cost and then by name; those without a full estimate come last. */
-function everySite(prices, code, one) {
+/** Every site listed for any of these kinds of care, by the high end of the cost and then by name; those without a full estimate come last. */
+function everySite(prices, cares, one) {
   const key = (e) => (e.memberCost ? e.memberCost.high : Infinity);
-  const care = prices.codes[code]?.modality;
-  return prices.sites.filter((s) => s.services[care]).map((s) => one(s.id))
+  return prices.sites.filter((s) => cares.some((care) => s.services[care])).map((s) => one(s.id))
     .sort((a, b) => (key(a) === key(b) ? a.site.name.localeCompare(b.site.name) : key(a) - key(b)));
 }
 
-export const estimateAll = (prices, code, plan, asOf) => everySite(prices, code, (id) => estimate(prices, id, code, plan, asOf));
+const careOf = (prices, code) => {
+  const info = prices.codes[code];
+  if (!info) throw new Error(`unknown scan code ${code}`);
+  return info.modality;
+};
+
+export const estimateAll = (prices, code, plan, asOf) => everySite(prices, [careOf(prices, code)], (id) => estimate(prices, id, code, plan, asOf));
 
 /** estimateVisits() at every site listed for that kind of care, in the same order as estimateAll(). */
-export const estimateAllVisits = (prices, visits, plan, asOf) => everySite(prices, visits[0][0].code, (id) => estimateVisits(prices, id, visits, plan, asOf));
+export const estimateAllVisits = (prices, visits, plan, asOf) => everySite(prices, [careOf(prices, visits[0][0].code)], (id) => estimateVisits(prices, id, visits, plan, asOf));
+
+/**
+ * A typical charge for one ambulance ride, not any place's price: ride {code, miles}, plan as for estimate(). Rated low, as
+ * the price is Medicare's rate times a national multiple. -> an estimate with site null and status 'typical'.
+ */
+export function estimateRide(ride, plan) {
+  const r = typicalRide(ride);
+  const { memberCost, planSetsAmount } = shares(r.allowed, (amount, times = 1) => memberShare(amount * times, plan));
+  return {
+    status: 'typical', care: 'AMBULANCE', site: null, code: r.code, miles: r.miles, ride: r, allowed: r.allowed, perVisit: [r.allowed],
+    memberCost, planSetsAmount, atLeast: null, bills: [], cash: { status: 'missing', reason: NO_RIDE_CASH },
+    evidence: { rating: 'low', reasons: [{ key: 'typicalCharge', kind: r.kind }] }, oopLeft: plan.oopRemaining, assumptions: CARE_ASSUMPTIONS.AMBULANCE,
+  };
+}
+
+const RANK = { low: 1, medium: 2, high: 3 };
+
+/** A trip's cash total: only when every service has a cash price for its whole bill, since a part-bill price can't be added up. */
+function tripCash(parts) {
+  const whole = parts.every((p) => p.status !== 'not listed' && p.cash.status === 'priced' && p.cash.whole === true);
+  if (!whole) return { status: 'missing', reason: 'A cash total needs a cash price for the whole bill of every service.' };
+  const sum = (key) => toDollars(parts.reduce((t, p) => t + cents(p.cash[key]), 0));
+  return { status: 'priced', low: sum('low'), high: sum('high'), whole: true, covers: 'whole bill' };
+}
+
+/**
+ * Several services in one trip at one site, such as an X-ray and then an MRI. services: [{visits, terms}], in the order the
+ * care happens: visits as for estimateVisits(), terms the plan's copay, coinsurance and deductibleApplies for that kind of
+ * care. left: {deductibleRemaining, oopRemaining}, shared by every service and used up in order. An ambulance ride is
+ * {ride: {code, miles}, terms} instead, priced by estimateRide() and the same at every site. siteId is null for a trip of rides only.
+ * -> one total, and parts: each service's own estimate with memberCost replaced by its share within the trip. A part is
+ * status 'here', 'typical' for a ride, or 'not listed' when the site isn't listed for that care. The total is null unless every part has a full
+ * estimate. The trip's rating is its weakest part's, and its one reason points at that part.
+ */
+export function estimateTrip(prices, siteId, services, left, asOf) {
+  if (!services.length) throw new Error('a trip needs at least one service');
+  checkMoney(left);
+  const site = siteId === null ? null : prices.sites.find((s) => s.id === siteId);
+  if (siteId === null && services.some((s) => !s.ride)) throw new Error('care other than an ambulance ride needs a place');
+  if (siteId !== null && !site) throw new Error(`unknown site ${siteId}`);
+  const parts = services.map(({ visits, ride, terms }) => {
+    checkTerms(terms);
+    if (ride) return { ...estimateRide(ride, { ...left, ...terms }), terms };
+    if (!visits?.length || !visits[0].length) throw new Error('each visit needs at least one code');
+    const care = careOf(prices, visits[0][0].code);
+    if (!site.services[care]) return { status: 'not listed', care, terms, memberCost: null, allowed: null };
+    const plan = { ...left, ...terms };
+    const single = visits.length === 1 && visits[0].length === 1 && visits[0][0].units === 1;
+    const e = single ? estimate(prices, siteId, visits[0][0].code, plan, asOf) : estimateVisits(prices, siteId, visits, plan, asOf);
+    return { status: 'here', ...e, terms, perVisit: e.perVisit ?? (e.allowed && [e.allowed]) };
+  });
+  const complete = parts.every((p) => p.status !== 'not listed' && p.memberCost);
+  const base = { site: site && { id: site.id, name: site.name, kind: site.kind }, network: prices.network, oopLeft: left.oopRemaining, atLeast: null, cash: tripCash(parts) };
+  if (!complete) return { ...base, parts, allowed: null, memberCost: null, planSetsAmount: false, evidence: { rating: 'none', reasons: [] } };
+
+  const lines = parts.flatMap((p, i) => p.perVisit.map((v) => ({ part: i, v, terms: p.terms })));
+  const run = (key, times = 1) => {
+    const paid = lineShares(lines.map(({ v, terms }) => ({ allowed: v[key] * times, terms })), left);
+    return parts.map((_, i) => toDollars(lines.reduce((t, l, j) => t + (l.part === i ? paid[j] : 0), 0)));
+  };
+  const [low, high, twice] = [run('low'), run('high'), run('high', 2)];
+  const sum = (list) => toDollars(list.reduce((t, d) => t + cents(d), 0));
+  const tripParts = parts.map((p, i) => ({ ...p, memberCost: { low: low[i], high: high[i] }, planSetsAmount: low[i] === high[i] && high[i] === twice[i] }));
+  const ranks = parts.map((p) => {
+    if (!RANK[p.evidence.rating]) throw new Error(`a full estimate with rating ${JSON.stringify(p.evidence.rating)}`);
+    return RANK[p.evidence.rating];
+  });
+  const weakest = ranks.indexOf(Math.min(...ranks));
+  return {
+    ...base,
+    parts: tripParts,
+    allowed: { low: sum(parts.map((p) => p.allowed.low)), high: sum(parts.map((p) => p.allowed.high)) },
+    memberCost: { low: sum(low), high: sum(high) },
+    planSetsAmount: sum(low) === sum(high) && sum(high) === sum(twice),
+    evidence: { rating: parts[weakest].evidence.rating, reasons: [{ key: 'weakestPart', part: weakest }] }, // web/wording.js words it from that part
+  };
+}
+
+/** estimateTrip() at every site listed for at least one of the services other than rides, in the same order as estimateAll(). */
+export function estimateAllTrips(prices, services, left, asOf) {
+  const cares = [...new Set(services.filter((s) => !s.ride).map((s) => careOf(prices, s.visits[0][0].code)))];
+  if (!cares.length) throw new Error('a trip of ambulance rides only has no places: use estimateTrip() with siteId null');
+  return everySite(prices, cares, (id) => estimateTrip(prices, id, services, left, asOf));
+}

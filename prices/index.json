@@ -35,13 +35,13 @@
    "insurer": "UnitedHealthcare Choice Plus",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 359273,
-    "summit": 89730,
-    "eagle": 134715,
-    "pitkin": 69242,
-    "routt": 53539,
-    "grand": 98726,
-    "denver": 4397500
+    "boulder": 372545,
+    "summit": 92250,
+    "eagle": 141415,
+    "pitkin": 74003,
+    "routt": 56210,
+    "grand": 105879,
+    "denver": 4675924
    }
   },
   {
@@ -49,13 +49,13 @@
    "insurer": "Anthem BCBS Colorado",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 483693,
-    "summit": 141277,
-    "eagle": 142929,
-    "pitkin": 61955,
-    "routt": 89799,
-    "grand": 97340,
-    "denver": 3731514
+    "boulder": 484605,
+    "summit": 141737,
+    "eagle": 143449,
+    "pitkin": 62596,
+    "routt": 90410,
+    "grand": 98313,
+    "denver": 3740078
    }
   },
   {
@@ -63,13 +63,13 @@
    "insurer": "Anthem BCBS Colorado",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 481531,
-    "summit": 141278,
-    "eagle": 143277,
-    "pitkin": 62126,
-    "routt": 89787,
-    "grand": 95353,
-    "denver": 3674249
+    "boulder": 482443,
+    "summit": 141738,
+    "eagle": 143797,
+    "pitkin": 62767,
+    "routt": 90398,
+    "grand": 96326,
+    "denver": 3682813
    }
   },
   {
@@ -77,13 +77,13 @@
    "insurer": "Anthem BCBS Colorado",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 235291,
-    "summit": 95641,
-    "eagle": 77853,
-    "pitkin": 55266,
-    "routt": 75609,
-    "grand": 95008,
-    "denver": 1775297
+    "boulder": 236203,
+    "summit": 96101,
+    "eagle": 78373,
+    "pitkin": 55907,
+    "routt": 76220,
+    "grand": 95981,
+    "denver": 1783861
    }
   },
   {
@@ -91,13 +91,13 @@
    "insurer": "Anthem BCBS Colorado",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 334190,
-    "summit": 134596,
-    "eagle": 86137,
-    "pitkin": 59232,
-    "routt": 89804,
-    "grand": 96964,
-    "denver": 2462690
+    "boulder": 335102,
+    "summit": 135056,
+    "eagle": 86657,
+    "pitkin": 59873,
+    "routt": 90415,
+    "grand": 97937,
+    "denver": 2471254
    }
   },
   {
@@ -105,13 +105,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 231709,
-    "summit": 32885,
-    "eagle": 46185,
-    "pitkin": 47412,
-    "routt": 47188,
-    "grand": 88510,
-    "denver": 1980365
+    "boulder": 232621,
+    "summit": 33345,
+    "eagle": 46705,
+    "pitkin": 48053,
+    "routt": 47799,
+    "grand": 89483,
+    "denver": 1988929
    }
   },
   {
@@ -119,13 +119,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 231737,
-    "summit": 32897,
-    "eagle": 46197,
-    "pitkin": 47424,
-    "routt": 47200,
-    "grand": 88522,
-    "denver": 1961081
+    "boulder": 232649,
+    "summit": 33357,
+    "eagle": 46717,
+    "pitkin": 48065,
+    "routt": 47811,
+    "grand": 89495,
+    "denver": 1969645
    }
   },
   {
@@ -133,13 +133,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 232162,
-    "summit": 32911,
-    "eagle": 63782,
-    "pitkin": 47438,
-    "routt": 47214,
-    "grand": 88536,
-    "denver": 1979401
+    "boulder": 233074,
+    "summit": 33371,
+    "eagle": 64302,
+    "pitkin": 48079,
+    "routt": 47825,
+    "grand": 89509,
+    "denver": 1987965
    }
   },
   {
@@ -147,13 +147,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 373567,
-    "summit": 89002,
-    "eagle": 76455,
-    "pitkin": 48780,
-    "routt": 66383,
-    "grand": 88738,
-    "denver": 2644474
+    "boulder": 374479,
+    "summit": 89462,
+    "eagle": 76975,
+    "pitkin": 49421,
+    "routt": 66994,
+    "grand": 89711,
+    "denver": 2653038
    }
   },
   {
@@ -161,13 +161,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 373590,
-    "summit": 89025,
-    "eagle": 76478,
-    "pitkin": 48803,
-    "routt": 66406,
-    "grand": 88761,
-    "denver": 2644497
+    "boulder": 374502,
+    "summit": 89485,
+    "eagle": 76998,
+    "pitkin": 49444,
+    "routt": 67017,
+    "grand": 89734,
+    "denver": 2653061
    }
   },
   {
@@ -175,13 +175,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 396650,
-    "summit": 99389,
-    "eagle": 93998,
-    "pitkin": 49183,
-    "routt": 66382,
-    "grand": 90952,
-    "denver": 2924023
+    "boulder": 397562,
+    "summit": 99849,
+    "eagle": 94518,
+    "pitkin": 49824,
+    "routt": 66993,
+    "grand": 91925,
+    "denver": 2932587
    }
   },
   {
@@ -189,13 +189,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 396650,
-    "summit": 99389,
-    "eagle": 93998,
-    "pitkin": 49178,
-    "routt": 66382,
-    "grand": 90934,
-    "denver": 2923657
+    "boulder": 397562,
+    "summit": 99849,
+    "eagle": 94518,
+    "pitkin": 49819,
+    "routt": 66993,
+    "grand": 91907,
+    "denver": 2932221
    }
   },
   {
@@ -203,13 +203,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 396650,
-    "summit": 99389,
-    "eagle": 93998,
-    "pitkin": 49183,
-    "routt": 66382,
-    "grand": 90952,
-    "denver": 2924023
+    "boulder": 397562,
+    "summit": 99849,
+    "eagle": 94518,
+    "pitkin": 49824,
+    "routt": 66993,
+    "grand": 91925,
+    "denver": 2932587
    }
   },
   {
@@ -217,13 +217,13 @@
    "insurer": "Cigna",
    "date": "2026-12-01",
    "bytes": {
-    "boulder": 396650,
-    "summit": 99389,
-    "eagle": 93998,
-    "pitkin": 49178,
-    "routt": 66382,
-    "grand": 90934,
-    "denver": 2923657
+    "boulder": 397562,
+    "summit": 99849,
+    "eagle": 94518,
+    "pitkin": 49819,
+    "routt": 66993,
+    "grand": 91907,
+    "denver": 2932221
    }
   }
  ]
