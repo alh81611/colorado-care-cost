@@ -30,10 +30,14 @@ a { color: var(--accent) }
 .hint:empty { display: none }
 
 /* Header: plain band with a rule, no picture */
-.hero { background: var(--band); border-bottom: 1px solid var(--line); padding: 1.75rem 0 1.5rem }
+.hero { background: var(--band); padding-top: 1.75rem }
 .hero h1 { font-size: clamp(1.5rem, 1.25rem + 1vw, 1.875rem); line-height: 1.2; letter-spacing: -.01em; margin: 0 0 .1rem }
 .hero .subtitle { font-size: 1.125rem; margin-bottom: .5rem }
 .hero p:last-child { color: var(--soft) }
+.ridge { display: block; width: 100%; height: clamp(3rem, 2rem + 4vw, 5.5rem); margin-top: .5rem }
+.ridge path { vector-effect: non-scaling-stroke; stroke-linejoin: round }
+.ridge-far { fill: none; stroke: var(--soft); stroke-width: 1; opacity: .55 }
+.ridge-near { fill: var(--bg); stroke: var(--text); stroke-width: 1.25 }
 
 .notice { border-left: 4px solid var(--warn); background: var(--warn-bg); padding: .7rem 1rem; margin: 1.5rem 0; font-size: .95rem }
 
