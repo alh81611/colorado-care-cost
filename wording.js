@@ -1,6 +1,6 @@
 // Every word and rounded amount for an estimate, shared by the list and the map. No page access, so Node can test it.
 // Rounding is for showing only: sort, compare and check bills with the engine's own numbers.
-import { CARE, range } from './form.js';
+import { CARE, range } from './form.js?v=018d9390c6';
 
 const STEP = 10;
 const WIDE = 100; // show both ends from this difference up; a judgment call
@@ -14,6 +14,9 @@ const DOES = { MRI: 'does this scan', CT: 'does this scan', XRAY: 'does this X-r
 const THING = { MRI: 'this scan', CT: 'this scan', XRAY: 'this X-ray', VISIT: 'this kind of visit', URGENT: 'urgent care',
   THERAPY: 'physical therapy', EQUIPMENT: 'this item', AMBULANCE: 'this kind of ambulance', ER: 'emergency care' };
 const BILL = { facility: 'facility', read: 'radiologist', global: 'scan', technical: 'scan', visit: 'visit', therapy: 'therapy', equipment: 'item', ride: 'ride', mileage: 'mileage', doctor: 'ER doctor' };
+/** A bill's name where it starts a line on the page. */
+const BILL_LABEL = { facility: 'Facility', read: 'Radiologist', global: 'Scan and radiologist together', technical: 'Scan',
+  visit: 'Visit', therapy: 'Therapy', equipment: 'Item', ride: 'Ride, base rate', mileage: 'Miles', doctor: 'ER doctor' };
 /** Bills from a provider you don't choose, priced as a range over many. */
 const ROAMING = ['read', 'doctor'];
 
@@ -74,6 +77,7 @@ export function rangeText(e) {
 }
 
 /** "High", "Medium" or "Low". Only for a full estimate. */
+export const billLabel = (bill) => known(BILL_LABEL, bill, 'bill');
 export const ratingWord = (e) => known({ high: 'High', medium: 'Medium', low: 'Low' }, e.evidence.rating, 'rating');
 export const ratingText = (e) => `Evidence: ${ratingWord(e).toLowerCase()}`;
 

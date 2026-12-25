@@ -1,6 +1,6 @@
 // Map logic with no page access, so Node can test it. Costs come ready-made from engine/cost.js; nothing is recalculated.
-import { range } from './form.js';
-import { cashText, costText, floorText, ratingWord, reasonText } from './wording.js';
+import { range } from './form.js?v=018d9390c6';
+import { cashText, costText, floorText, ratingWord, reasonText } from './wording.js?v=018d9390c6';
 
 const KM_PER_DEGREE = 111.32;
 const MID_LAT = 39.9; // the map is small enough to draw flat around one latitude

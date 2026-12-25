@@ -1,7 +1,7 @@
 // The map: an SVG drawn from local files, with one button per place on top. It makes no requests.
 // In: places with estimates (setPlaces), a selection (select) and a starting point (setStart). Out: onSelect(id).
-import { cluster, costLabel, lowestCost, overlap, pathData, placeFacts, project, startLabelBox } from './map-model.js';
-import { el } from './page.js';
+import { cluster, costLabel, lowestCost, overlap, pathData, placeFacts, project, startLabelBox } from './map-model.js?v=018d9390c6';
+import { el } from './page.js?v=018d9390c6';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const MAX_K = 125; // pixels per km, about 8 m a pixel; the base map has no more detail than that

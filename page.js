@@ -9,10 +9,16 @@ export function el(tag, props = {}, ...children) {
 
 const files = new Map();
 
+/** Add the build's version tag (the ?v= on this script's own address) to a data path, so cached data matches the page. */
+export const versioned = (path, moduleUrl) => {
+  const v = new URL(moduleUrl).searchParams.get('v');
+  return v ? `${path}?v=${v}` : path;
+};
+
 /** Fetch a JSON file from this site once. A failed load is not kept, so the next call tries again. */
 export function loadJson(path) {
   if (!files.has(path)) {
-    const file = fetch(path).then((res) => {
+    const file = fetch(versioned(path, import.meta.url)).then((res) => {
       if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
       return res.json();
     });

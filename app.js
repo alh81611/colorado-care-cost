@@ -1,15 +1,13 @@
-import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllTrips, estimateAllVisits, estimateTrip } from './engine/cost.js';
-import { findEmployer } from './engine/plans.js';
+import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllTrips, estimateAllVisits, estimateTrip } from './engine/cost.js?v=018d9390c6';
+import { findEmployer } from './engine/plans.js?v=018d9390c6';
 import { CARE, DEFAULT_DEDUCTIBLE_LEFT, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, SHOWN, SAME_PRICES, THERAPY_NOTE, addressCase, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
-  planFromForm, range, termsGroups, termsSummary, tripFromRows, tripTitle, yearlyNotes } from './form.js';
-import { addMap, loadMapData } from './map-page.js';
-import { cashText, costText, floorText, question, rangeText, ratingText, reasonText, rowReason, tripGaps } from './wording.js';
-import { distanceText, findStart, miles, placesForMap } from './map-model.js';
-import { el, loadJson } from './page.js';
+  planFromForm, range, termsGroups, termsSummary, tripFromRows, tripTitle, yearlyNotes } from './form.js?v=018d9390c6';
+import { addMap, loadMapData } from './map-page.js?v=018d9390c6';
+import { billLabel, cashText, costText, floorText, question, rangeText, ratingText, reasonText, rowReason, tripGaps } from './wording.js?v=018d9390c6';
+import { distanceText, findStart, miles, placesForMap } from './map-model.js?v=018d9390c6';
+import { el, loadJson } from './page.js?v=018d9390c6';
 
 const $ = (id) => document.getElementById(id);
-const BILLS = { facility: 'Facility', read: 'Radiologist', global: 'Scan and radiologist together', technical: 'Scan',
-  visit: 'Visit', therapy: 'Therapy', equipment: 'Item', ride: 'Ride, base rate', mileage: 'Miles' };
 /** What one code of a series is, after its bill's name. */
 const PARTS = { 97161: 'evaluation', 97110: 'each 15 minutes' };
 const LEFT = ['deductible', 'oop'];
@@ -31,7 +29,7 @@ function facts(e, place, withAddress = true) {
   if (e.ride) add("Medicare's 2026 Colorado rate", range(e.ride.medicare), 'Urban rate to the rate for the most rural areas.');
   const bills = e.evidence.rating === 'not offered' ? [] : e.bills;
   for (const b of bills) {
-    const name = PARTS[b.code] ? `${BILLS[b.bill]}, ${PARTS[b.code]}` : BILLS[b.bill];
+    const name = PARTS[b.code] ? `${billLabel(b.bill)}, ${PARTS[b.code]}` : billLabel(b.bill);
     if (b.status === 'priced') add(name, range(b), `From the ${b.source}, ${b.sourceDate}`);
     else add(name, 'No price');
   }
@@ -546,8 +544,8 @@ $('sbc').addEventListener('change', async () => {
   out.textContent = 'Reading your plan summary…';
   try {
     const [pdfjs, { pdfPages }, { readSbc }] = await Promise.all([
-      import('./pdfjs/pdf.min.mjs'), import('./engine/pdf_text.js'), import('./engine/sbc.js')]);
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs', import.meta.url).href;
+      import('./pdfjs/pdf.min.mjs?v=018d9390c6'), import('./engine/pdf_text.js?v=018d9390c6'), import('./engine/sbc.js?v=018d9390c6')]);
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs?v=018d9390c6', import.meta.url).href;
     const pages = await pdfPages(pdfjs, new Uint8Array(await file.arrayBuffer()));
     if (file !== $('sbc').files[0]) return; // another file was picked meanwhile
     sbcFields = readSbc(pages);

@@ -9,7 +9,7 @@
 //   coinsurance        fraction (0.2 = 20%), or null if there is none
 //   deductibleApplies  true if the deductible comes before the copay or coinsurance
 
-import { typicalRide } from './ambulance.js';
+import { typicalRide } from './ambulance.js?v=018d9390c6';
 
 export const ASSUMPTIONS = [
   'The scan is in network, covered and approved by the plan.',

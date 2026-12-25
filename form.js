@@ -86,9 +86,9 @@ export const CARE = {
 
 /** Cares in the menu. */
 export const MENU = Object.keys(CARE);
-/** Cares left out of the page's menu for now: ER visits until their prices are read from the insurer files (the user's
- * choice, 2026-12-23). Remove ER here once the ER export is in. */
-export const HIDDEN = new Set(['ER']);
+/** Cares left out of the page's menu. ER visits were hidden here until their prices were read from the insurer files
+ * (2026-12-23); they are in now. */
+export const HIDDEN = new Set();
 export const SHOWN = MENU.filter((care) => !HIDDEN.has(care));
 /** Cares priced from the price files. Ambulance rides are left out of those (scripts/care_rules.py ON_PAGE): the insurers
  * list almost no Colorado ambulance services (2026-12-23), so the page shows a typical charge instead. */
