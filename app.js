@@ -1,11 +1,11 @@
-import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllTrips, estimateAllVisits, estimateTrip } from './engine/cost.js?v=018d9390c6';
-import { findEmployer } from './engine/plans.js?v=018d9390c6';
+import { ASSUMPTIONS, CARE_ASSUMPTIONS, estimateAll, estimateAllTrips, estimateAllVisits, estimateTrip } from './engine/cost.js?v=1dec946c57';
+import { findEmployer } from './engine/plans.js?v=1dec946c57';
 import { CARE, DEFAULT_DEDUCTIBLE_LEFT, DEFAULT_MILES, DEFAULT_OOP_LEFT, FormError, INSURERS, SHOWN, SAME_PRICES, THERAPY_NOTE, addressCase, careTitle, employerAnswer, fromSbc, placeName, startingTerms,
-  planFromForm, range, termsGroups, termsSummary, tripFromRows, tripTitle, yearlyNotes } from './form.js?v=018d9390c6';
-import { addMap, loadMapData } from './map-page.js?v=018d9390c6';
-import { billLabel, cashText, costText, floorText, question, rangeText, ratingText, reasonText, rowReason, tripGaps } from './wording.js?v=018d9390c6';
-import { distanceText, findStart, miles, placesForMap } from './map-model.js?v=018d9390c6';
-import { el, loadJson } from './page.js?v=018d9390c6';
+  planFromForm, range, termsGroups, termsSummary, tripFromRows, tripTitle, yearlyNotes } from './form.js?v=1dec946c57';
+import { addMap, loadMapData } from './map-page.js?v=1dec946c57';
+import { billLabel, cashText, costText, floorText, question, rangeText, ratingText, reasonText, rowReason, tripGaps } from './wording.js?v=1dec946c57';
+import { distanceText, findStart, miles, placesForMap } from './map-model.js?v=1dec946c57';
+import { el, loadJson } from './page.js?v=1dec946c57';
 
 const $ = (id) => document.getElementById(id);
 /** What one code of a series is, after its bill's name. */
@@ -544,8 +544,8 @@ $('sbc').addEventListener('change', async () => {
   out.textContent = 'Reading your plan summary…';
   try {
     const [pdfjs, { pdfPages }, { readSbc }] = await Promise.all([
-      import('./pdfjs/pdf.min.mjs?v=018d9390c6'), import('./engine/pdf_text.js?v=018d9390c6'), import('./engine/sbc.js?v=018d9390c6')]);
-    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs?v=018d9390c6', import.meta.url).href;
+      import('./pdfjs/pdf.min.mjs?v=1dec946c57'), import('./engine/pdf_text.js?v=1dec946c57'), import('./engine/sbc.js?v=1dec946c57')]);
+    pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdfjs/pdf.worker.min.mjs?v=1dec946c57', import.meta.url).href;
     const pages = await pdfPages(pdfjs, new Uint8Array(await file.arrayBuffer()));
     if (file !== $('sbc').files[0]) return; // another file was picked meanwhile
     sbcFields = readSbc(pages);
