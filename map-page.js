@@ -1,6 +1,6 @@
 // Loads the map's files and puts the map on the results page. The list itself is in app.js.
-import { createMap } from './map.js?v=1dec946c57';
-import { el, loadJson } from './page.js?v=1dec946c57';
+import { createMap } from './map.js?v=a77cf6b183';
+import { el, loadJson } from './page.js?v=a77cf6b183';
 
 /** The base map and one area's coordinates. Loaded again after a failure, and kept after a success (see loadJson). */
 export async function loadMapData(area) {
