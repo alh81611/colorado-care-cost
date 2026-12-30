@@ -1,6 +1,6 @@
 // Every word and rounded amount for an estimate, shared by the list and the map. No page access, so Node can test it.
 // Rounding is for showing only: sort, compare and check bills with the engine's own numbers.
-import { CARE, range } from './form.js?v=a77cf6b183';
+import { CARE, range } from './form.js?v=b815a21f10';
 
 const STEP = 10;
 const WIDE = 100; // show both ends from this difference up; a judgment call
